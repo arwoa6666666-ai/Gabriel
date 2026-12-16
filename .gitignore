@@ -1,0 +1,41 @@
+node_modules/
+config.json
+appState*.json
+appState*.json.backup*
+data*.json
+jibril-stats*.json
+bot-status*.json
+panel-sessions.json
+custom-commands*.json
+backups/
+data/
+*.env
+fca-config.json
+*.zip
+*.tar.gz
+.DS_Store
+
+# Runtime data and private credentials
+jibril-panel-status*.json
+session-cache/
+media-cache/
+*.log
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+session-cache/
+*.before-jibril-fix
+
+# Additional private/runtime files
+Fca_Database/
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+*.bak-*
+*.backup*
+
+# Local backup files
+*.before-*
