@@ -7,9 +7,28 @@ const commandsDir = path.resolve(__dirname, "../../commands");
 
 test("only the approved maintenance commands are present", () => {
   const files = fs.readdirSync(commandsDir).filter(name => name.endsWith(".js")).sort();
-  assert.deepEqual(files, ["addlok.js", "commands.js", "devil.js", "nik.js", "nm.js", "prefix.js", "unsend.js", "uptime.js"]);
+  assert.deepEqual(files, ["addlok.js", "atomic.js", "commands.js", "devil.js", "nik.js", "nm.js", "prefix.js", "unsend.js", "uptime.js"]);
 });
 
+
+
+test("Atomic command and aliases are developer-only", () => {
+  const { canonicalCommand, canExecuteCommand, ALLOWED_COMMANDS } = require("../command-access");
+  const atomic = require("../../commands/atomic");
+
+  assert.equal(typeof atomic, "function");
+  assert.deepEqual(atomic.aliases, ["اتوميك", "اتومك"]);
+  assert.equal(ALLOWED_COMMANDS.has("atomic"), true);
+
+  for (const name of ["atomic", "اتوميك", "اتومك"]) {
+    assert.equal(canonicalCommand(name), "atomic");
+    assert.equal(canExecuteCommand({ cmd: name, isDeveloper: true }), true);
+    assert.equal(canExecuteCommand({ cmd: name, isDeveloper: false }), false);
+  }
+
+  assert.equal(typeof atomic.handleMessage, "function");
+  assert.equal(typeof atomic.restoreRooms, "function");
+});
 
 test("Unsend and delete aliases are developer-only", () => {
   const { canonicalCommand, canExecuteCommand, ALLOWED_COMMANDS } = require("../command-access");

@@ -301,6 +301,9 @@ panindiganLogin(SESSION_FILE, {
   if (typeof commands.devil?.restoreRooms === "function") {
     restoreTasks.push(commands.devil.restoreRooms(api, loadData, saveData, config, currentBotId, []));
   }
+  if (typeof commands.atomic?.restoreRooms === "function") {
+    restoreTasks.push(commands.atomic.restoreRooms(api, loadData, saveData, config, currentBotId));
+  }
   if (typeof commands.nik?.resumeAll === "function") {
     restoreTasks.push(commands.nik.resumeAll({ api, loadData, saveData, config, BOT_ID: currentBotId, automicTimers }));
   }
@@ -361,7 +364,17 @@ panindiganLogin(SESSION_FILE, {
     }
 
     if (!["message", "message_reply"].includes(event.type)) return;
+
     if (!safety.acceptEvent(event, currentBotId)) return;
+
+    // مراقبة نشاط Atomic لجميع أعضاء المجموعة بعد منع الأحداث المكررة.
+    if (commands.atomic && typeof commands.atomic.handleMessage === "function") {
+      try {
+        commands.atomic.handleMessage(api, event, loadData, saveData, currentBotId);
+      } catch (atomicError) {
+        console.error("[ATOMIC EVENT]", sanitizeLog(atomicError));
+      }
+    }
 
     try { stats.recordMessage(event); } catch (statsError) { console.error("[جبريل STATS]", sanitizeLog(statsError)); }
 
