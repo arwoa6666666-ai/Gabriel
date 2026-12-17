@@ -2,8 +2,8 @@
 
 const fs = require("node:fs");
 
-const { login: panindiganLogin } = require("panindigan-automate");
-const { createCompat } = require("./panindigan-compat");
+const { login: fcaLogin } = require("fca-nx");
+const { createFcaNxCompat } = require("./fca-nx-compat");
 const path = require("node:path");
 const os = require("node:os");
 const stats = require("./stats");
@@ -262,11 +262,11 @@ process.once("SIGTERM", () => { shutdown("SIGTERM"); process.exit(0); });
 process.once("exit", () => writeBotStatus(false));
 process.on("unhandledRejection", reason => console.error("[جبريل UNHANDLED]", sanitizeLog(reason)));
 
-panindiganLogin(SESSION_FILE, {
-  update: { enabled: false },
-  persistSession: true,
-  storageAdapter: "file",
-  storageDirectory: path.join(DATA_DIR, `panindigan-session-${SESSION_ID}`),
+fcaLogin({ appState }, {
+  listenEvents: true,
+  selfListen: false,
+  autoReconnect: true,
+  emitReady: true,
   logLevel: "warn"
 }, (error, client) => {
   if (error || !client) {
@@ -276,7 +276,7 @@ panindiganLogin(SESSION_FILE, {
     return;
   }
 
-  const api = createCompat(client);
+  const api = createFcaNxCompat(client);
 
   try {
     currentBotId = String(api.getCurrentUserID?.() || "");

@@ -54,8 +54,7 @@ module.exports = async (
 
   try {
     await api.unsendMessage(
-      String(reply.messageID),
-      String(threadID)
+      String(reply.messageID)
     );
 
     if (Array.isArray(botSentMessages?.[threadID])) {

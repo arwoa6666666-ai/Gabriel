@@ -12,7 +12,7 @@
     "@napi-rs/canvas": "^1.2.1",
     "arabic-persian-reshaper": "^1.0.1",
     "bidi-js": "^1.1.0",
-    "panindigan-automate": "0.4.3",
+    "fca-nx": "7.6.9",
     "pureimage": "^0.5.0"
   },
   "overrides": {
