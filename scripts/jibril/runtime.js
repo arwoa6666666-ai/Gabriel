@@ -120,9 +120,19 @@ async function start(api) {
   saveCookies();
   setInterval(beat, 10000).unref();
   setInterval(saveCookies, 10 * 60 * 1000).unref();
-  for (const name of ["nik", "nm"]) {
-    await handlers[name].resumeAll?.({ api, loadData, saveData, config: commandConfig(), BOT_ID: botID, automicTimers: timers })
-      ?.catch(error => console.error("[جبريل RESTORE]", error.message));
+  for (const name of ["nik", "nm", "atomic", "devil"]) {
+    try {
+      await handlers[name].resumeAll?.({
+        api,
+        loadData,
+        saveData,
+        config: commandConfig(),
+        BOT_ID: botID,
+        automicTimers: timers
+      });
+    } catch (error) {
+      console.error(`[جبريل RESTORE:${name}]`, error.message);
+    }
   }
 }
 

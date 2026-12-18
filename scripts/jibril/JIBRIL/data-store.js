@@ -58,6 +58,28 @@ function cleanAddlokList(value) {
   return result;
 }
 
+function cleanAtomic(value) {
+  const source = objectOrEmpty(objectOrEmpty(value).rooms);
+  const rooms = Object.create(null);
+
+  for (const [tid, item] of Object.entries(source).slice(-500)) {
+    if (!ID_RE.test(String(tid)) || !item || typeof item !== "object" || Array.isArray(item)) continue;
+
+    const message = String(item.message || "").trim().slice(0, 2000);
+    const interval = Number(item.interval);
+
+    rooms[tid] = {
+      message,
+      interval: Number.isFinite(interval)
+        ? Math.min(3600000, Math.max(15000, Math.floor(interval)))
+        : 60000,
+      enabled: item.enabled === true
+    };
+  }
+
+  return { rooms };
+}
+
 function normalizeData(value) {
   const data = objectOrEmpty(value);
   const prefix = typeof data.prefix === "string" && data.prefix.length > 0 && data.prefix.length <= 5 && !/\s/.test(data.prefix) ? data.prefix : "/";
@@ -65,7 +87,11 @@ function normalizeData(value) {
     prefix,
     owners: cleanIdList(data.owners),
     admins: cleanIdList(data.admins),
-    devil: objectOrEmpty(data.devil),
+    devil: {
+      ...objectOrEmpty(data.devil),
+      rooms: cleanMap(objectOrEmpty(data.devil).rooms)
+    },
+    atomic: cleanAtomic(data.atomic),
     devilpv: objectOrEmpty(data.devilpv),
     nikOriginal: cleanMap(data.nikOriginal),
     nikActive: cleanMap(data.nikActive),
@@ -77,4 +103,4 @@ function normalizeData(value) {
     }
   };
 }
-module.exports = { normalizeData, cleanNmGuard };
+module.exports = { normalizeData, cleanNmGuard, cleanAtomic };

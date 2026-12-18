@@ -132,13 +132,39 @@ test("new legacy Jibril commands are developer-only and expose event hooks where
   assert.equal(canExecuteCommand({ cmd: "atomic", isDeveloper: false }), false);
 });
 
-test("YouTube search parser extracts a short video without an extra package", () => {
+test("YouTube song command exposes yt-dlp helpers and parses durations", () => {
   const song = require("../commands/song");
-  const html = `<script>var ytInitialData = {"contents":{"videoRenderer":{"videoId":"abc123","title":{"runs":[{"text":"اختبار أغنية"}]},"lengthText":{"simpleText":"3:42"}}}};</script>`;
-  const data = song._internals.extractInitialData(html);
-  const videos = song._internals.collectVideos(data);
-  assert.equal(song._internals.parseDuration("1:02:03"), 3723);
-  assert.equal(videos[0].title, "اختبار أغنية");
-  assert.equal(videos[0].seconds, 222);
-  assert.equal(videos[0].url, "https://www.youtube.com/watch?v=abc123");
+  const api = song._internals;
+
+  assert.equal(typeof api.search, "function");
+  assert.equal(typeof api.download, "function");
+  assert.equal(api.parseDuration("1:02:03"), 3723);
+  assert.equal(api.parseDuration("3:42"), 222);
+  assert.equal(api.parseDuration(222), 222);
+  assert.equal(api.parseDuration("invalid"), 0);
+  assert.equal(api.formatDuration(222), "3:42");
+});
+
+test("data store preserves valid Atomic room settings", () => {
+  const data = normalizeData({
+    atomic: {
+      rooms: {
+        "123456": {
+          message: "رسالة جبريل",
+          interval: 60000,
+          enabled: true
+        },
+        invalid: {
+          message: "تجاهل",
+          interval: 60000,
+          enabled: true
+        }
+      }
+    }
+  });
+
+  assert.equal(data.atomic.rooms["123456"].message, "رسالة جبريل");
+  assert.equal(data.atomic.rooms["123456"].interval, 60000);
+  assert.equal(data.atomic.rooms["123456"].enabled, true);
+  assert.equal(data.atomic.rooms.invalid, undefined);
 });
