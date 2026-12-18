@@ -77,7 +77,7 @@ async function run(name, { api, event, args, commandName }) {
     return;
   }
   if (!canExecuteCommand({ cmd: name, isDeveloper: true })) return;
-  if (String(event?.body || "").length > MAX_COMMAND_LENGTH) return;
+  if (name !== "devil" && String(event?.body || "").length > MAX_COMMAND_LENGTH) return;
   if (rememberMessage(event?.messageID)) return;
 
   const full = [commandName || name, ...(Array.isArray(args) ? args : [])];
