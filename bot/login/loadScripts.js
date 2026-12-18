@@ -58,7 +58,18 @@ module.exports = async function (api, threadModel, userModel, dashBoardModel, gl
 		}
 
 		const fullPathModules = path.normalize(process.cwd() + `/scripts/${folderModules}`);
-		const jibrilCommandFiles = new Set(["commands.js", "prefix.js", "nik.js", "nm.js", "uptime.js", "unsend.js", "song.js"]);
+		const jibrilCommandFiles = new Set([
+                                "commands.js",
+                                "prefix.js",
+                                "nik.js",
+                                "nm.js",
+                                "info.js",
+                                "unsend.js",
+                                "song.js",
+                                "addlok.js",
+                                "atomic.js",
+                                "devil.js"
+                        ]);
 		const Files = readdirSync(fullPathModules)
 			.filter(file =>
 				file.endsWith(".js") &&
