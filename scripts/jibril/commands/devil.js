@@ -2,212 +2,538 @@
 
 const rooms = new Map();
 
+const tuning = {
+  pollMs: 3000,
+  silenceMs: 3 * 60 * 1000,
+  burstCount: 3,
+  burstGapMs: 1000,
+  pauseMs: 16 * 60 * 1000,
+  minDelayMs: 1000,
+  idleRetryMs: 5000,
+  windowMinMs: 12 * 1000
+};
+
+const UNIT_MS = { s: 1000, d: 60000, m: 60000 };
+const CALL_TIMEOUT = 30000;
+
 const norm = s => String(s || "").trim().toLowerCase()
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
 
-function parse(s) {
-  const m = /^(\d+)(s|m)$/i.exec(String(s || ""));
-  if (!m) return 0;
-  const n = Number(m[1]);
-  const ms = n * (m[2].toLowerCase() === "s" ? 1000 : 60000);
-  return Number.isFinite(ms) && ms >= 15000 && ms <= 3600000 ? ms : 0;
-}
+const errText = e => e?.message || e?.error ||
+  (typeof e === "string" ? e : "خطأ غير معروف");
 
-function send(api, tid, body) {
-  return new Promise(resolve => {
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function callApi(api, name, args) {
+  return new Promise((resolve, reject) => {
+    const fn = api?.[name];
+    if (typeof fn !== "function") {
+      reject(new Error(`المكتبة لا توفر الدالة ${name}`));
+      return;
+    }
+
     let done = false;
-    const finish = (e, v) => {
+    const finish = (err, value) => {
       if (done) return;
       done = true;
-      clearTimeout(t);
-      resolve(!e ? v : null);
+      clearTimeout(timer);
+      err ? reject(err) : resolve(value);
     };
-    const t = setTimeout(() => finish(new Error("timeout")), 15000);
+
+    const timer = setTimeout(
+      () => finish(new Error("انتهت مهلة الطلب")),
+      CALL_TIMEOUT
+    );
+
     try {
-      const r = api.sendMessage(body, String(tid), (e, v) => finish(e, v));
-      if (r?.then) r.then(v => finish(null, v), finish);
-    } catch (e) {
-      finish(e);
+      const result = fn.call(api, ...args, (err, value) =>
+        finish(err, value)
+      );
+      if (result && typeof result.then === "function") {
+        result.then(value => finish(null, value), finish);
+      }
+    } catch (error) {
+      finish(error);
     }
   });
 }
 
-function stop(tid) {
+function sendMsg(api, text, threadID, replyTo) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = info => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(info || null);
+    };
+
+    const timer = setTimeout(() => finish(null), 15000);
+
+    try {
+      const result = api.sendMessage(
+        text,
+        String(threadID),
+        (err, info) => finish(err ? null : info),
+        replyTo
+      );
+
+      if (result && typeof result.then === "function") {
+        result.then(finish, () => finish(null));
+      }
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+async function getCfg(ctx) {
+  const data = (await ctx.loadData()) || {};
+  return data.devil || {};
+}
+
+async function persistRoom(ctx, tid, enabled) {
+  const data = (await ctx.loadData()) || {};
+  data.devil ||= {};
+  const saved = { ...(data.devil.rooms || {}) };
+
+  if (enabled) saved[String(tid)] = true;
+  else delete saved[String(tid)];
+
+  data.devil.rooms = saved;
+  await ctx.saveData(data);
+}
+
+function parseDur(token) {
+  const match = /^(\d+(?:\.\d+)?)([sdm])$/i.exec(String(token).trim());
+  if (!match) return null;
+
+  const unit = match[2].toLowerCase();
+  const ms = Math.round(Number(match[1]) * UNIT_MS[unit]);
+
+  return Number.isFinite(ms) && ms > 0 ? { ms, unit } : null;
+}
+
+function parseTimer(tokens) {
+  const list = tokens.slice();
+  let force = null;
+
+  const first = norm(list[0]);
+  if (["ثابت", "fixed"].includes(first)) {
+    force = "fixed";
+    list.shift();
+  } else if (["عشوائي", "rand", "random"].includes(first)) {
+    force = "window";
+    list.shift();
+  }
+
+  const parts = list.flatMap(token => String(token).split("-")).filter(Boolean);
+  if (!parts.length || parts.length > 2) return null;
+
+  const values = parts.map(parseDur);
+  if (values.some(value => !value)) return null;
+
+  if (values.length === 2) {
+    if (force) return null;
+    const a = Math.max(tuning.minDelayMs, values[0].ms);
+    const b = Math.max(tuning.minDelayMs, values[1].ms);
+    return { mode: "range", min: Math.min(a, b), max: Math.max(a, b) };
+  }
+
+  const value = values[0];
+  const mode = force || (value.unit === "s" ? "fixed" : "window");
+
+  if (mode === "fixed") {
+    const ms = Math.max(tuning.minDelayMs, value.ms);
+    return { mode: "fixed", min: ms, max: ms };
+  }
+
+  const max = Math.max(tuning.minDelayMs, value.ms);
+  const min = Math.min(Math.max(tuning.minDelayMs, tuning.windowMinMs), max);
+  return { mode: "window", min, max };
+}
+
+function validTimer(timer) {
+  if (!timer || typeof timer !== "object") return false;
+  const min = Number(timer.min);
+  const max = Number(timer.max);
+
+  return ["fixed", "range", "window"].includes(timer.mode) &&
+    Number.isFinite(min) && Number.isFinite(max) &&
+    min >= tuning.minDelayMs && max >= min && max <= 86400000;
+}
+
+function describeTimer(timer) {
+  if (!validTimer(timer)) return "غير مضبوط";
+  const fmt = ms => ms % 60000 === 0
+    ? `${ms / 60000}d`
+    : `${Math.round(ms / 100) / 10}s`;
+
+  if (timer.mode === "fixed") return `ثابت كل ${fmt(timer.min)}`;
+  return `عشوائي بين ${fmt(timer.min)} و${fmt(timer.max)}`;
+}
+
+function nextDelay(timer) {
+  if (!validTimer(timer)) return tuning.idleRetryMs;
+
+  const raw = timer.min + Math.random() * (timer.max - timer.min);
+  const rounded = Math.round(raw / 1000) * 1000;
+  return Math.min(timer.max, Math.max(timer.min, rounded));
+}
+
+async function post(room, message) {
+  const info = await sendMsg(room.api, message, room.tid);
+
+  if (info?.messageID && Array.isArray(room.botSentMessages)) {
+    room.botSentMessages.push(info.messageID);
+  }
+
+  return info;
+}
+
+function stopRoom(tid) {
   const key = String(tid);
-  const r = rooms.get(key);
-  if (!r) return false;
-  r.stopped = true;
-  clearTimeout(r.timer);
-  clearInterval(r.watch);
+  const room = rooms.get(key);
+  if (!room) return false;
+
+  room.stopped = true;
+  clearTimeout(room.timer);
+  clearTimeout(room.watch);
   rooms.delete(key);
   return true;
 }
 
-function schedule(r) {
-  clearTimeout(r.timer);
-  if (r.stopped || !r.enabled || r.paused) return;
+async function sendLoop(room) {
+  clearTimeout(room.timer);
+  if (room.stopped || room.state !== "active" || room.sending) return;
 
-  r.timer = setTimeout(async () => {
-    if (r.stopped || r.paused) return;
-    await send(r.api, r.tid, r.message);
-    schedule(r);
-  }, r.interval);
+  const cfg = await getCfg(room.ctx);
+  if (room.stopped || room.state !== "active") return;
 
-  r.timer.unref?.();
+  if (!cfg.message || !validTimer(cfg.timer)) {
+    room.timer = setTimeout(() => sendLoop(room), tuning.idleRetryMs);
+    return;
+  }
+
+  room.sending = true;
+  try {
+    await post(room, String(cfg.message));
+  } finally {
+    room.sending = false;
+  }
+
+  if (room.stopped || room.state !== "active") return;
+  room.timer = setTimeout(() => sendLoop(room), nextDelay(cfg.timer));
 }
 
-function startRoom(api, tid, message, interval) {
-  stop(tid);
+async function enterPause(room) {
+  if (room.stopped || room.state !== "active") return;
 
-  const r = {
-    api,
-    tid: String(tid),
-    message,
-    interval,
-    enabled: true,
-    paused: false,
+  clearTimeout(room.timer);
+  room.state = "paused";
+  room.pausedAt = Date.now();
+
+  const cfg = await getCfg(room.ctx);
+  if (cfg.message) {
+    for (let i = 0; i < tuning.burstCount; i++) {
+      if (room.stopped || room.state !== "paused") return;
+      await post(room, String(cfg.message));
+      if (i < tuning.burstCount - 1) await sleep(tuning.burstGapMs);
+    }
+  }
+
+  console.log(`[DEVIL] ${room.tid}: توقف مؤقت بعد الصمت`);
+}
+
+async function leaveRoom(room) {
+  if (room.stopped) return;
+
+  const { ctx, tid } = room;
+  stopRoom(tid);
+
+  try {
+    await persistRoom(ctx, tid, false);
+  } catch (error) {
+    console.error(`[DEVIL] تعذر حفظ خروج ${tid}:`, errText(error));
+  }
+
+  try {
+    await callApi(ctx.api, "removeUserFromGroup", [
+      String(ctx.BOT_ID),
+      String(tid)
+    ]);
+    console.log(`[DEVIL] ${tid}: خرج البوت بعد استمرار الصمت`);
+  } catch (error) {
+    console.error(`[DEVIL] تعذر الخروج من ${tid}:`, errText(error));
+  }
+}
+
+function startRoom(ctx, tid) {
+  tid = String(tid);
+  stopRoom(tid);
+
+  const room = {
+    ctx,
+    api: ctx.api,
+    tid,
+    state: "active",
     stopped: false,
+    sending: false,
     timer: null,
     watch: null,
-    lastHuman: Date.now()
+    lastHuman: Date.now(),
+    pausedAt: 0,
+    botSentMessages: ctx.botSentMessages || []
   };
 
-  rooms.set(r.tid, r);
-  schedule(r);
+  rooms.set(tid, room);
 
-  r.watch = setInterval(() => {
-    if (!r.stopped && !r.paused &&
-        Date.now() - r.lastHuman >= 16 * 60 * 1000) {
-      r.paused = true;
-      clearTimeout(r.timer);
-      console.log(`[DEVIL] ${r.tid}: paused after inactivity`);
+  const tick = async () => {
+    if (room.stopped) return;
+
+    try {
+      const now = Date.now();
+
+      if (
+        room.state === "active" &&
+        now - room.lastHuman >= tuning.silenceMs
+      ) {
+        await enterPause(room);
+      } else if (
+        room.state === "paused" &&
+        room.pausedAt &&
+        now - room.pausedAt >= tuning.pauseMs
+      ) {
+        await leaveRoom(room);
+        return;
+      }
+    } catch (error) {
+      console.error("[DEVIL] خطأ في المراقبة:", errText(error));
     }
-  }, 5000);
 
-  r.watch.unref?.();
-  return r;
+    if (!room.stopped) {
+      room.watch = setTimeout(tick, tuning.pollMs);
+    }
+  };
+
+  sendLoop(room);
+  room.watch = setTimeout(tick, tuning.pollMs);
+  return room;
+}
+
+async function resumeAll(ctx) {
+  const data = (await ctx.loadData()) || {};
+  const cfg = data.devil || {};
+  const savedRooms = cfg.rooms || {};
+  let restored = 0;
+
+  for (const [tid, enabled] of Object.entries(savedRooms)) {
+    if (enabled !== true || !/^\d{5,25}$/.test(tid)) continue;
+    if (rooms.has(tid)) continue;
+
+    startRoom(ctx, tid);
+    restored++;
+    console.log(`[DEVIL] restored room ${tid}`);
+  }
+
+  return restored;
 }
 
 module.exports = async (
   api, event, args, startTime, loadData, saveData, timers,
   config, host, sent, botID, builtins, customs, commands, access = {}
 ) => {
+  // runtime.js يتحقق من هوية المطور قبل استدعاء الأمر.
   if (access.isDeveloper !== true) return;
 
   const tid = String(event?.threadID || "");
   if (!tid) return;
 
+  const reply = message => sendMsg(api, message, tid, event?.messageID);
+  const ctx = {
+    api, loadData, saveData, config,
+    BOT_ID: String(botID || api.getCurrentUserID()),
+    botSentMessages: sent || []
+  };
+
   const data = (await loadData()) || {};
   data.devil ||= {};
   const d = data.devil;
+  const prefix = String(data.prefix || "/");
   const rest = args.slice(1);
   const key = norm(rest[0]);
-  const reply = m => send(api, tid, m);
 
-  if (!rest.length) {
+  if (!rest.length && !event?.messageReply?.body) {
     return reply(
-      "😈 DEVIL\n" +
-      "/devil <النص> — حفظ الرسالة\n" +
-      "/devil مؤقت 30s — تحديد الفاصل (15 ثانية إلى ساعة)\n" +
-      "/devil room — تشغيل هنا\n" +
-      "/devil off — إيقاف هنا\n" +
-      "/devil info — الحالة\n\n" +
-      "يتوقف بعد 16 دقيقة من الخمول ويعود عند نشاط الأعضاء."
+      "😈 Devil — تكرار رسائل ذكي\n\n" +
+      `• ${prefix}devil <الرسالة> — حفظ الرسالة\n` +
+      `• ${prefix}devil مؤقت <الفاصل> — ضبط المؤقت\n` +
+      `• ${prefix}devil room — تشغيل في المجموعة\n` +
+      `• ${prefix}devil off — إيقاف هنا\n` +
+      `• ${prefix}devil off all — إيقاف الكل\n` +
+      `• ${prefix}devil info — المعلومات\n` +
+      `• ${prefix}devil تحديث — مسح الإعدادات\n\n` +
+      "56s: ثابت كل 56 ثانية\n" +
+      "1d: عشوائي من 12 إلى 60 ثانية\n" +
+      "25s 48s أو 25s-48s: عشوائي بينهما\n" +
+      "ثابت 1d أو عشوائي 56s\n\n" +
+      "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف 16 دقيقة، وبعدها يخرج إن لم يعد النشاط."
     );
-  }
-
-  if (
-    ["رساله", "رسالة", "message", "msg"].includes(key) ||
-    !["مؤقت", "موقت", "timer", "room", "روم", "تشغيل",
-      "off", "ايقاف", "info", "معلومات", "حاله"].includes(key)
-  ) {
-    d.message = (
-      ["رساله", "رسالة", "message", "msg"].includes(key)
-        ? rest.slice(1) : rest
-    ).join(" ").trim();
-
-    await saveData(data);
-    return reply(d.message ? "✅ تم حفظ الرسالة." : "أرسل نص الرسالة.");
   }
 
   if (["مؤقت", "موقت", "timer"].includes(key)) {
-    const ms = parse(rest[1]);
-    if (!ms) return reply("صيغة غير صحيحة. مثال: /devil مؤقت 30s أو 2m");
-
-    d.interval = ms;
-    await saveData(data);
-    return reply(`✅ الفاصل: ${Math.round(ms / 1000)} ثانية.`);
-  }
-
-  if (["room", "روم", "تشغيل"].includes(key)) {
-    if (!d.message || !d.interval) {
-      return reply("احفظ الرسالة والفاصل أولاً.");
+    const tokens = rest.slice(1);
+    if (!tokens.length) {
+      return reply(`⏱ المؤقت الحالي: ${describeTimer(d.timer)}`);
     }
 
-    startRoom(api, tid, d.message, d.interval);
-    d.rooms ||= {};
-    d.rooms[tid] = true;
-    await saveData(data);
+    const timer = parseTimer(tokens);
+    if (!timer) {
+      return reply(
+        "⚠️ صيغة غير صحيحة.\n" +
+        "أمثلة: 56s | 1d | 25s 48s | 25s-48s | ثابت 1d"
+      );
+    }
 
-    return reply("✅ تم تشغيل Devil هنا.");
+    d.timer = timer;
+    await saveData(data);
+    return reply(`✅ تم حفظ المؤقت: ${describeTimer(timer)}`);
   }
 
-  if (["off", "ايقاف"].includes(key)) {
-    stop(tid);
-    if (d.rooms) delete d.rooms[tid];
-    await saveData(data);
-    return reply("🛑 تم إيقاف Devil.");
-  }
+  if (["room", "غرفه", "روم", "تشغيل"].includes(key) && rest.length === 1) {
+    await resumeAll(ctx);
+    startRoom(ctx, tid);
+    await persistRoom(ctx, tid, true);
 
-  if (["info", "معلومات", "حاله"].includes(key)) {
-    const active = rooms.has(tid);
+    const cfg = await getCfg(ctx);
+    const missing = [];
+    if (!cfg.message) missing.push("الرسالة");
+    if (!validTimer(cfg.timer)) missing.push("المؤقت");
+
     return reply(
-      `Devil: ${active ? "يعمل" : "متوقف"}\n` +
-      `الفاصل: ${d.interval ? Math.round(d.interval / 1000) + " ثانية" : "غير مضبوط"}`
+      "😈 تم تفعيل Devil في هذه المجموعة.\n" +
+      (missing.length
+        ? `⚠️ ينقص إعداد: ${missing.join(" و")}. سيبدأ عند اكتماله.`
+        : `📝 الرسالة: ${cfg.message}\n⏱ المؤقت: ${describeTimer(cfg.timer)}`) +
+      "\n\nيراقب نشاط الأعضاء: 3 دقائق صمت ثم 3 رسائل، وبعدها توقف 16 دقيقة."
     );
   }
 
-  return reply("أمر غير معروف. استخدم /devil للمساعدة.");
+  if (key === "off" || key === "ايقاف") {
+    const sub = norm(rest[1]);
+
+    if (["all", "الكل"].includes(sub)) {
+      const ids = [...rooms.keys()];
+      for (const id of ids) stopRoom(id);
+
+      d.rooms = {};
+      await saveData(data);
+      return reply(`🛑 تم إيقاف ${ids.length} مجموعة.`);
+    }
+
+    const wasActive = stopRoom(tid);
+    await persistRoom(ctx, tid, false);
+    return reply(wasActive
+      ? "🛑 تم إيقاف Devil في هذه المجموعة."
+      : "ℹ️ Devil غير مفعّل هنا.");
+  }
+
+  if (["info", "معلومات", "حاله", "🌐"].includes(key)) {
+    const room = rooms.get(tid);
+    let status = "⏹ متوقف";
+
+    if (room?.state === "active") {
+      const left = Math.max(
+        0,
+        tuning.silenceMs - (Date.now() - room.lastHuman)
+      );
+      status = `✅ يعمل — الإيقاف بعد ${Math.ceil(left / 1000)} ثانية صمت`;
+    } else if (room?.state === "paused") {
+      const left = Math.max(
+        0,
+        tuning.pauseMs - (Date.now() - room.pausedAt)
+      );
+      status = `⏸ توقف مؤقت — الخروج بعد ${Math.ceil(left / 1000)} ثانية إن لم يعد النشاط`;
+    }
+
+    return reply(
+      "🌐 معلومات Devil\n\n" +
+      `📝 الرسالة: ${d.message || "—"}\n` +
+      `⏱ المؤقت: ${describeTimer(d.timer)}\n` +
+      `🏠 هذه المجموعة: ${status}\n` +
+      `📡 المجموعات النشطة: ${rooms.size}`
+    );
+  }
+
+  if (["تحديث", "update", "reset"].includes(key)) {
+    d.message = "";
+    d.timer = null;
+    await saveData(data);
+    return reply(
+      "🔄 تم مسح الرسالة والمؤقت.\n" +
+      `1) ${prefix}devil <النص>\n` +
+      `2) ${prefix}devil مؤقت 30s\n` +
+      "المجموعات النشطة ستنتظر الإعدادات الجديدة."
+    );
+  }
+
+  let message = String(event?.body || "")
+    .replace(/^\s*\S+\s*/, "")
+    .trim();
+
+  if (["رساله", "رسالة", "msg", "message"].includes(key)) {
+    message = rest.slice(1).join(" ").trim();
+  }
+
+  if (!message && event?.messageReply?.body) {
+    message = String(event.messageReply.body).trim();
+  }
+
+  if (!message) {
+    return reply(`⚠️ اكتب الرسالة: ${prefix}devil <النص>`);
+  }
+
+  d.message = message;
+  await saveData(data);
+  return reply(`✅ تم حفظ الرسالة:\n${message}`);
 };
 
 module.exports.handleMessage = (event, botID) => {
   const tid = String(event?.threadID || "");
-  const r = rooms.get(tid);
-
-  if (!r || String(event?.senderID || "") === String(botID || "")) return;
-
-  r.lastHuman = Date.now();
-
-  if (r.paused) {
-    r.paused = false;
-    schedule(r);
-    console.log(`[DEVIL] ${tid}: resumed after member activity`);
-  }
-};
-
-module.exports.resumeAll = async ({ api, loadData }) => {
-  const data = (await loadData()) || {};
-  const d = data.devil || {};
-  const savedRooms = d.rooms || {};
-
-  const interval = Number(d.interval);
+  const room = rooms.get(tid);
 
   if (
-    !d.message ||
-    !Number.isFinite(interval) ||
-    interval < 15000 ||
-    interval > 3600000
+    !room ||
+    !event?.messageID ||
+    String(event?.senderID || event?.userID || "") === String(botID || "")
   ) return;
 
-  for (const [tid, enabled] of Object.entries(savedRooms)) {
-    if (enabled !== true || !/^\d{5,25}$/.test(tid)) continue;
-    startRoom(api, tid, String(d.message), interval);
-    console.log(`[DEVIL] restored room ${tid}`);
+  room.lastHuman = Date.now();
+
+  if (room.state === "paused") {
+    room.state = "active";
+    room.pausedAt = 0;
+    clearTimeout(room.timer);
+    console.log(`[DEVIL] ${tid}: استئناف بعد نشاط بشري`);
+    sendLoop(room);
   }
 };
 
+module.exports.resumeAll = resumeAll;
+
 module.exports.stopAll = () => {
-  for (const tid of [...rooms.keys()]) stop(tid);
+  for (const tid of [...rooms.keys()]) stopRoom(tid);
 };
 
-module.exports._parseInterval = parse;
+module.exports.tuning = tuning;
+module.exports._internals = {
+  parseTimer,
+  nextDelay,
+  describeTimer,
+  rooms
+};
+module.exports._parseInterval = token => {
+  const parsed = parseDur(token);
+  return parsed?.ms || 0;
+};
+module.exports.aliases = ["devil"];
