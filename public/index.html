@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6ff">
+  <meta name="description" content="لوحة جبريل الملائكية لإدارة جلسات Messenger ومراقبة أداء النظام.">
+  <title>جبريل — Celestial Console</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <div class="ambient ambient-three" aria-hidden="true"></div>
+
+  <div id="appView" class="app-shell">
+    <aside class="sidebar" aria-label="التنقل الرئيسي">
+      <div class="brand-block">
+        <div class="angel-seal" aria-hidden="true">
+          <span class="seal-halo"></span>
+          <svg viewBox="0 0 100 100" role="img" aria-label="">
+            <path d="M48 50C31 22 14 23 12 36c-2 12 13 20 26 19-14 2-20 12-13 20 7 8 19 1 25-9" />
+            <path d="M52 50c17-28 34-27 36-14 2 12-13 20-26 19 14 2 20 12 13 20-7 8-19 1-25-9" />
+            <path d="M50 23c-8 8-8 17 0 24 8-7 8-16 0-24Z" />
+            <path d="M50 49v31M42 84h16" />
+          </svg>
+          <span class="seal-star">✦</span>
+        </div>
+        <div class="brand-name">جَبرِيل</div>
+        <div class="brand-subtitle">CELESTIAL CONTROL</div>
+        <div class="brand-rule"><i></i><span>✧</span><i></i></div>
+      </div>
+
+      <div class="nav-caption">مساحة الإدارة</div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-view="overview"><span class="nav-symbol">✧</span><span>الرؤية العامة</span><i></i></button>
+        <button class="nav-item" data-view="sessions"><span class="nav-symbol">◉</span><span>الجلسات</span><b>02</b></button>
+        <button class="nav-item" data-view="commands"><span class="nav-symbol">⌘</span><span>مكتبة الأوامر</span><i></i></button>
+        <button class="nav-item" data-view="activity"><span class="nav-symbol">⌁</span><span>سجل النشاط</span><i></i></button>
+        <button class="nav-item" data-view="music"><span class="nav-symbol">♫</span><span>مختبر الصوت</span><i></i></button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="side-orbit" aria-hidden="true"><span>✦</span></div>
+        <div class="side-status"><span class="pulse-dot"></span><div><b>مركز جبريل يعمل</b><small>اتصال اللوحة نشط</small></div></div>
+        <div class="public-access-note"><span>ⓘ</span><p>الدخول بلا كلمة مرور. الوصول مباشر دون خطوة تسجيل دخول؛ احتفظ بالرابط لنفسك.</p></div>
+        <div class="side-version">JIBRIL <span>CELESTIAL / 03</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mini-seal">✧</div>
+          <div><div class="top-kicker">CELESTIAL OPERATIONS</div><div class="breadcrumbs"><span>جبريل</span><i>／</i><b id="crumbTitle">الرؤية العامة</b></div></div>
+        </div>
+        <div class="topbar-right">
+          <div class="live-indicator"><span class="pulse-dot"></span><span>النظام مباشر</span></div>
+          <div class="top-date" id="topDate">--</div>
+          <div class="profile-chip"><span class="profile-avatar">ج</span><div><b>المشغّل</b><small>JIBRIL OPERATOR</small></div></div>
+        </div>
+      </header>
+
+      <div class="public-warning"><span class="warning-symbol">!</span><div><b>وصول مفتوح دون كلمة مرور</b><span>هذه اللوحة متاحة عبر رابطها العام، بما في ذلك تشغيل الجلسات وإيقافها وتعديل إعداداتها. لا تشارك الرابط.</span></div><span class="warning-mark">OPEN ACCESS</span></div>
+
+      <section id="overviewView" class="view-section">
+        <div class="welcome-hero">
+          <div class="hero-copy">
+            <div class="eyebrow"><span>✦</span> MESSENGER / CONTROL SANCTUM</div>
+            <h1>سلامٌ على <em>النظام</em></h1>
+            <p>مساحة هادئة لمراقبة جبريل، وإدارة الجلسات، ومتابعة نبض التشغيل لحظة بلحظة.</p>
+            <div class="hero-meta"><span class="meta-dot"></span> آخر تحديث <b id="heroUpdateTime">بانتظار البيانات</b><span class="meta-divider"></span><span>منظومة ثنائية الجلسة</span></div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="hero-ring ring-a"></div><div class="hero-ring ring-b"></div><div class="hero-ring ring-c"></div>
+            <div class="hero-wing wing-left">❧</div><div class="hero-wing wing-right">❧</div>
+            <div class="hero-core"><span>ج</span><i>✦</i></div>
+            <span class="floating-star star-a">✧</span><span class="floating-star star-b">✦</span><span class="floating-star star-c">·</span><span class="floating-star star-d">✧</span>
+          </div>
+          <div class="hero-bottom-line"><span>GRACE IN EVERY CONNECTION</span><span>✧ ───────── ✧</span></div>
+        </div>
+
+        <div class="section-intro"><div><div class="eyebrow">THE ESSENTIALS</div><h2>نبض <span>المنظومة</span></h2><p>مؤشرات التشغيل الأساسية في مكان واحد.</p></div><button class="soft-button" id="refreshBtn"><span>⟳</span> تحديث الآن</button></div>
+
+        <div class="metric-grid">
+          <article class="metric-card metric-lilac"><div class="metric-card-top"><span>الجلسات المتصلة</span><span class="metric-icon">◉</span></div><div class="metric-value" id="onlineCount">0 <small>/ 2</small></div><div class="metric-foot"><i></i> حالة الاتصال الحالية</div><div class="metric-glow"></div></article>
+          <article class="metric-card metric-blue"><div class="metric-card-top"><span>الرسائل المسجلة</span><span class="metric-icon">✉</span></div><div class="metric-value" id="messageCount">0</div><div class="metric-foot">من سجلات الجلستين</div><div class="metric-glow"></div></article>
+          <article class="metric-card metric-gold"><div class="metric-card-top"><span>الأوامر المنفذة</span><span class="metric-icon">⌘</span></div><div class="metric-value" id="commandCount">0</div><div class="metric-foot">إجمالي الاستخدام المسجل</div><div class="metric-glow"></div></article>
+          <article class="metric-card metric-mint"><div class="metric-card-top"><span>ذاكرة اللوحة</span><span class="metric-icon">◈</span></div><div class="metric-value" id="memoryValue">— <small>MB</small></div><div class="metric-foot" id="nodeValue">Node.js</div><div class="metric-glow"></div></article>
+        </div>
+
+        <div class="section-heading"><div><div class="eyebrow">CONNECTED ACCOUNTS</div><h2>بوابات <span>الاتصال</span></h2></div><button class="inline-link" data-goto="sessions">تفاصيل الجلسات <span>←</span></button></div>
+        <div class="session-grid" id="overviewSessions"></div>
+
+        <div class="dashboard-lower">
+          <article class="glass-card system-card">
+            <div class="card-heading"><div class="heading-emblem">⌁</div><div><h3>مرصد النظام</h3><p>قراءة بيئة الخادم والموارد.</p></div><span class="soft-tag">LIVE METRICS</span></div>
+            <div class="system-rows">
+              <div><span>إصدار Node.js</span><b id="systemNode">—</b></div><div><span>بيئة التشغيل</span><b id="systemPlatform">—</b></div>
+              <div><span>مدة تشغيل اللوحة</span><b id="panelUptime">—</b></div><div><span>مدة تشغيل النظام</span><b id="systemUptime">—</b></div>
+              <div><span>الذاكرة الحرة</span><b id="freeMemory">—</b></div><div><span>استخدام Heap</span><b id="heapUsage">—</b></div>
+              <div><span>حمل المعالج (1 / 5 / 15)</span><b id="cpuLoad">—</b></div>
+            </div>
+          </article>
+          <article class="glass-card quick-card">
+            <div class="card-heading"><div class="heading-emblem">✧</div><div><h3>تدبير سريع</h3><p>تشغيل أو إيقاف الجلسات.</p></div></div>
+            <div class="quick-actions"><button id="startAllBtn"><span class="quick-icon start">▶</span><span><b>تشغيل الجلسات</b><small>بدء الجلسات المتوقفة</small></span><i>←</i></button><button id="stopAllBtn"><span class="quick-icon stop">■</span><span><b>إيقاف الجلسات</b><small>إيقاف الجلسات النشطة</small></span><i>←</i></button></div>
+            <div class="quick-note"><span>✦</span> يتم تشغيل الجلسات بفواصل آمنة لتقليل تكرار تسجيل الدخول.</div>
+          </article>
+        </div>
+
+        <article class="glass-card protection-card">
+          <div class="card-heading"><div class="heading-emblem">❖</div><div><h3>أجنحة الحماية</h3><p>الضوابط الأمنية المفعّلة في النظام.</p></div><span id="protectionCount" class="soft-tag">—</span></div>
+          <div id="protectionLayers" class="protection-list"><div class="empty-state">جارٍ قراءة حالة الحماية…</div></div>
+        </article>
+      </section>
+
+      <section id="sessionsView" class="view-section hidden">
+        <div class="page-heading"><div class="eyebrow">TWO INDEPENDENT GATEWAYS</div><h1>إدارة <em>الجلسات</em></h1><p>لكل حساب ملف دخول وبيانات مستقلة. شغّل الجلسات بهدوء وتجنب إعادة التشغيل المتكرر.</p></div>
+        <div class="session-grid session-grid-large" id="fullSessions"></div>
+        <article class="glass-card guide-card"><div class="guide-medallion">ⓘ</div><div><b>حفظ بيانات الدخول</b><p>كل جلسة تستخدم ملف AppState منفصلاً. ارفع الملف من زر «ملف الدخول»، واحفظ البيانات في مساحة تخزين دائمة. لا تشارك ملفات الدخول أو رابط اللوحة.</p></div></article>
+      </section>
+
+      <section id="commandsView" class="view-section hidden">
+        <div class="page-heading"><div class="eyebrow">THE COMMAND CODEX</div><h1>مكتبة <em>الأوامر</em></h1><p>مرجع سريع لأوامر جبريل والاختصارات المتاحة للمطورين المسجلين.</p></div>
+        <div id="commandDirectory" class="command-category-grid"></div>
+        <article class="glass-card guide-card"><div class="guide-medallion">✧</div><div><b>ملاحظة الاستخدام</b><p>استخدم البادئة الحالية قبل الأمر. صلاحيات المطور يجري التحقق منها داخل البوت، ولا تتحول أوامر الدردشة إلى صلاحيات للوحة التحكم.</p></div></article>
+      </section>
+
+      <section id="activityView" class="view-section hidden">
+        <div class="page-heading"><div class="eyebrow">THE LIVING CHRONICLE</div><h1>سجل <em>النشاط</em></h1><p>رسائل التشغيل والتحذيرات والأخطاء لكل جلسة.</p></div>
+        <div class="logs-toolbar"><div class="log-tabs"><button class="active" data-log-session="1">الجلسة الأولى</button><button data-log-session="2">الجلسة الثانية</button></div><span class="logs-live"><i class="pulse-dot"></i> آخر 250 سطراً</span></div>
+        <div class="terminal-panel"><div class="terminal-top"><div class="terminal-lights"><i></i><i></i><i></i></div><span id="terminalTitle">SESSION 01 / CHRONICLE</span><button id="copyLogsBtn">نسخ السجل ⧉</button></div><div class="terminal-body" id="terminalBody"><div class="empty-state">لا توجد سجلات بعد. شغّل الجلسة لعرض المخرجات.</div></div></div>
+        <button class="soft-button log-refresh" id="clearLogsViewRefresh">⟳ تحديث السجل</button>
+      </section>
+
+      <section id="musicView" class="view-section hidden">
+        <div class="page-heading"><div class="eyebrow">AUDIO ALCHEMY</div><h1>مختبر <em>الصوت</em></h1><p>فحص المتطلبات اللازمة لأمر الأغنية وإرسال الملفات الصوتية.</p></div>
+        <div class="music-status-grid">
+          <article class="glass-card music-status-card"><div class="music-status-head"><span>مكتبة البحث</span><b id="musicSearchStatus" class="soft-tag">جارٍ الفحص</b></div><p id="musicSearchVersion">بحث YouTube عبر HTTP</p></article>
+          <article class="glass-card music-status-card"><div class="music-status-head"><span>yt-dlp</span><b id="musicYtdlpStatus" class="soft-tag">جارٍ الفحص</b></div><p id="musicYtdlpVersion">—</p></article>
+          <article class="glass-card music-status-card"><div class="music-status-head"><span>FFmpeg</span><b id="musicFfmpegStatus" class="soft-tag">جارٍ الفحص</b></div><p id="musicFfmpegVersion">—</p></article>
+        </div>
+        <article class="glass-card music-guide"><div class="card-heading"><div class="heading-emblem">♫</div><div><h3>حالة أدوات الصوت</h3><p>فحص المتطلبات على الخادم.</p></div><span id="musicReadyBadge" class="soft-tag">جارٍ الفحص</span></div><p>تعرض هذه الصفحة حالة الأدوات المثبتة فقط. استخدم أمر الأغنية من داخل Messenger.</p><div class="field-hint">يعتمد التشغيل الكامل على yt-dlp وFFmpeg. يتم حذف الملفات الصوتية المؤقتة بعد محاولة الإرسال.</div><button class="soft-button" id="refreshMusicBtn">⟳ فحص المتطلبات</button></article>
+      </section>
+
+      <footer class="page-footer"><span>✧ جَبرِيل · CELESTIAL CONSOLE</span><span>CRAFTED FOR QUIET, STEADY CONNECTIONS</span><b>✦</b></footer>
+    </main>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop hidden"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><div><div class="eyebrow" id="modalEyebrow">SESSION SETTINGS</div><h2 id="modalTitle">إعدادات الجلسة</h2></div><button class="modal-close" id="modalClose" aria-label="إغلاق">×</button></div><div id="modalContent"></div></div></div>
+  <div id="toastArea" class="toast-area" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

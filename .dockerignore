@@ -1,0 +1,26 @@
+node_modules
+panel-sessions.json
+.git
+appState*.json
+data*.json
+jibril-stats*.json
+bot-status*.json
+backups
+*.env
+*.zip
+*.tar.gz
+
+# Runtime status and temporary files
+jibril-panel-status*.json
+session-cache/
+media-cache/
+*.log
+*.pem
+*.key
+.env
+.env.*
+
+panindigan-session*/
+
+jibril-data/
+config.json

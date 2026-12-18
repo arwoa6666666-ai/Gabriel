@@ -1,0 +1,45 @@
+# Secrets and account sessions
+.env
+.env.*
+!.env.example
+account.txt
+appstate*.json
+fbstate*.json
+
+# Runtime data and logs
+*.log
+logs/
+database/data/*.sqlite
+database/data/*.sqlite-*
+
+# Dependencies and generated output
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+jibril-data/
+account.txt
+account*.txt
+data*.json
+appState*.json
+bot-status*.json
+jibril-stats*.json
+panel-sessions.json
+
+# Local backups and database files
+*.backup
+*.bak
+database/data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Private runtime files
+session-cache/
+media-cache/
+panindigan-session*/
+jibril-data/
+config.json

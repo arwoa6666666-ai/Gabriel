@@ -1,0 +1,140 @@
+"use strict";
+
+// يربط أوامر جبريل بإطار GoatBot مع فصل كامل بين بيانات الجلستين.
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "../..");
+const DATA_DIR = path.resolve(process.env.JIBRIL_DATA_DIR || path.join(root, "jibril-data"));
+process.env.JIBRIL_DATA_DIR = DATA_DIR;
+fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+
+const SESSION_ID = /^[12]$/.test(String(process.env.JIBRIL_SESSION_ID || "1"))
+  ? String(process.env.JIBRIL_SESSION_ID || "1") : "1";
+const SUFFIX = SESSION_ID === "1" ? "" : SESSION_ID;
+const DATA_FILE = path.join(DATA_DIR, `data${SUFFIX}.json`);
+const STATUS_FILE = path.join(DATA_DIR, `bot-status${SUFFIX}.json`);
+const APPSTATE_FILE = path.join(DATA_DIR, `appState${SUFFIX}.json`);
+
+const { normalizeData } = require("./JIBRIL/data-store");
+const { canExecuteCommand } = require("./JIBRIL/command-access");
+const stats = require("./JIBRIL/stats");
+
+const startedAt = Date.now() - process.uptime() * 1000;
+const timers = Object.create(null);
+const seenMessages = new Map();
+const MAX_COMMAND_LENGTH = 1200;
+const MAX_SEEN_MESSAGES = 5000;
+const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")) || {}; } catch { return {}; } };
+function writeJson(file, value) {
+  const temporary = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(value, null, 2), { mode: 0o600 });
+  fs.renameSync(temporary, file);
+  try { fs.chmodSync(file, 0o600); } catch {}
+}
+const loadData = () => normalizeData(readJson(DATA_FILE));
+const saveData = data => writeJson(DATA_FILE, normalizeData(data));
+
+function developerIds() {
+  const saved = readJson(path.join(DATA_DIR, "config.json"));
+  const session = saved.SESSIONS?.[SESSION_ID] || {};
+  const baseIds = SESSION_ID === "1"
+    ? (Array.isArray(saved.DEV_IDS) && saved.DEV_IDS.length ? saved.DEV_IDS : [saved.DEV_ID].filter(Boolean))
+    : [];
+  const configured = Array.isArray(session.DEV_IDS)
+    ? session.DEV_IDS
+    : (session.DEV_ID ? [session.DEV_ID] : baseIds);
+  return [...new Set([
+    ...(global.GoatBot?.config?.adminBot || []),
+    ...configured,
+    ...String(process.env.JIBRIL_DEV_IDS || "").split(",")
+  ].map(value => String(value || "").trim()).filter(value => /^\d{5,25}$/.test(value)))];
+}
+function commandConfig() {
+  const ids = developerIds();
+  return { BOT_NAME: "جبريل", DEV_NAME: "جبريل", DEV_IDS: ids, DEV_ID: ids[0] || "" };
+}
+
+const names = ["commands", "prefix", "nik", "nm", "uptime", "unsend", "song", "addlok", "atomic", "devil"];
+const handlers = Object.fromEntries(names.map(name => [name, require(`./commands/${name}`)]));
+
+function rememberMessage(messageID) {
+  if (!messageID) return false;
+  const key = String(messageID);
+  if (seenMessages.has(key)) return true;
+  seenMessages.set(key, Date.now());
+  if (seenMessages.size > MAX_SEEN_MESSAGES) {
+    const oldest = seenMessages.keys().next().value;
+    if (oldest !== undefined) seenMessages.delete(oldest);
+  }
+  return false;
+}
+
+async function run(name, { api, event, args, commandName }) {
+  const senderID = String(event?.senderID || event?.userID || event?.author || "");
+  if (!developerIds().includes(senderID)) {
+    stats.recordUnauthorized(name);
+    stats.save();
+    return;
+  }
+  if (!canExecuteCommand({ cmd: name, isDeveloper: true })) return;
+  if (String(event?.body || "").length > MAX_COMMAND_LENGTH) return;
+  if (rememberMessage(event?.messageID)) return;
+
+  const full = [commandName || name, ...(Array.isArray(args) ? args : [])];
+  full.rawText = (Array.isArray(args) ? args : []).join(" ");
+  try {
+    stats.recordCommand(name, senderID, String(event?.threadID || ""));
+    await handlers[name](api, event, full, startedAt, loadData, saveData, timers, commandConfig(),
+      { platform: process.platform, arch: process.arch, node: process.version },
+      [], String(api.getCurrentUserID()), names, [], handlers,
+      { isDeveloper: true, isOwner: true, isAdmin: true });
+  } catch (error) {
+    stats.recordCommandError(name);
+    throw error;
+  } finally {
+    stats.save();
+  }
+}
+
+// استعادة الحمايات، مزامنة البادئة وملف الجلسة عند تسجيل الدخول.
+let started = false;
+async function start(api) {
+  if (started) return;
+  started = true;
+  const botID = String(api.getCurrentUserID());
+  const currentData = await loadData();
+  if (global.GoatBot?.config && currentData.prefix) global.GoatBot.config.prefix = currentData.prefix;
+
+  const beat = () => writeJson(STATUS_FILE, {
+    online: true, botId: botID, sessionId: SESSION_ID, startedAt: new Date(startedAt).toISOString(),
+    updatedAt: new Date().toISOString(), runtime: { node: process.version, platform: process.platform, arch: process.arch }
+  });
+  const saveCookies = () => {
+    try {
+      const fresh = api.getAppState();
+      const keys = new Set((Array.isArray(fresh) ? fresh : []).map(cookie => cookie?.key || cookie?.name));
+      if (keys.has("c_user") && keys.has("xs")) writeJson(APPSTATE_FILE, fresh);
+    } catch (error) { console.error("[جبريل COOKIES]", error.message); }
+  };
+  beat();
+  saveCookies();
+  setInterval(beat, 10000).unref();
+  setInterval(saveCookies, 10 * 60 * 1000).unref();
+  for (const name of ["nik", "nm"]) {
+    await handlers[name].resumeAll?.({ api, loadData, saveData, config: commandConfig(), BOT_ID: botID, automicTimers: timers })
+      ?.catch(error => console.error("[جبريل RESTORE]", error.message));
+  }
+}
+
+function command(name, aliases, description) {
+  return {
+    config: { name, aliases, version: "1.0", author: "جبريل", countDown: 2, role: 0, category: "جبريل",
+      description: { en: description }, guide: { en: `{pn}` } },
+    onStart: context => run(name, context),
+    ...(name === "commands" ? { onLoad: ({ api }) => { start(api).catch(error => console.error("[جبريل]", error.message)); } } : {}),
+    ...(name === "addlok" ? { onEvent: ({ api, event }) => handlers.addlok.handleEvent?.(api, event, loadData, saveData, String(api.getCurrentUserID())) } : {}),
+    ...(name === "devil" ? { onEvent: ({ api, event }) => handlers.devil.handleMessage?.(event, String(api.getCurrentUserID())) } : {})
+  };
+}
+
+module.exports = { command, start, SESSION_ID, DATA_FILE, STATUS_FILE, APPSTATE_FILE, loadData, saveData };
