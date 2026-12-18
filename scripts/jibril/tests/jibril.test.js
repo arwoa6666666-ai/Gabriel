@@ -7,7 +7,7 @@ const path = require("node:path");
 const { normalizeData } = require("../JIBRIL/data-store");
 const { canonicalCommand, canExecuteCommand, ALLOWED_COMMANDS } = require("../JIBRIL/command-access");
 const nm = require("../commands/nm");
-const uptime = require("../commands/uptime");
+const info = require("../commands/info");
 const prefixCommand = require("../commands/prefix");
 const unsendCommand = require("../commands/unsend");
 
@@ -54,7 +54,7 @@ test("command access resolves Arabic and English aliases and rejects non-develop
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: false }), false);
   assert.equal(canExecuteCommand({ cmd: "unknown", isDeveloper: true }), false);
-  assert.deepEqual([...ALLOWED_COMMANDS].sort(), ["commands", "nm", "nik", "prefix", "song", "unsend", "uptime", "addlok", "atomic", "devil"].sort());
+  assert.deepEqual([...ALLOWED_COMMANDS].sort(), ["commands", "nm", "nik", "prefix", "song", "unsend", "info", "addlok", "atomic", "devil"].sort());
 });
 
 test("nm interval parser handles seconds and minutes and rejects invalid values", () => {
@@ -65,9 +65,9 @@ test("nm interval parser handles seconds and minutes and rejects invalid values"
   assert.equal(nm._internals.parseInterval("hello"), null);
 });
 
-test("uptime formatter displays day and clock values", () => {
-  assert.equal(uptime._internals.formatDuration(90061000), "1 يوم، 01:01:01");
-  assert.equal(uptime._internals.formatBytes(1024 * 1024), "1.0 MB");
+test("info formatter displays day and clock values", () => {
+  assert.equal(info._internals.formatDuration(90061000), "1 يوم، 01:01:01");
+  assert.equal(info._internals.formatBytes(1024 * 1024), "1.0 MB");
 });
 
 test("prefix command persists the new prefix and updates GoatBot's live prefix", async () => {
@@ -109,7 +109,7 @@ test("all ten Jibril command adapters are shipped", () => {
   const directory = path.resolve(__dirname, "../../cmds");
   const fs = require("node:fs");
   const files = fs.readdirSync(directory).filter(file => file.endsWith(".js")).sort();
-  assert.deepEqual(files, ["addlok.js", "atomic.js", "commands.js", "devil.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js", "uptime.js"]);
+  assert.deepEqual(files, ["addlok.js", "atomic.js", "commands.js", "devil.js", "info.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js"]);
   for (const file of files) {
     const command = require(path.join(directory, file));
     assert.equal(typeof command.onStart, "function", `${file} must export onStart`);

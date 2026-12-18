@@ -67,9 +67,10 @@ module.exports = async (api, event, args, startTime) => {
   const memoryPercent = metrics.systemTotal ? ((metrics.rss / metrics.systemTotal) * 100).toFixed(3) : "0.000";
 
   const message = [
-    "╭━━━〔 👼 جبريل · UPTIME 〕━━━╮",
+    "╭━━━〔 👼 جبريل · INFORMATION 〕━━━╮",
     "",
-    `⏱️ مدة تشغيل البوت: ${formatDuration(now - started)}`,
+    `📅 عدد أيام تشغيل البوت: ${Math.floor((now - started) / 86400000)} يوم`,
+    `⏱️ مدة التشغيل: ${formatDuration(now - started)}`,
     `🕒 وقت بدء التشغيل: ${startedLabel}`,
     `🧩 الجلسة: ${sessionId}  |  PID: ${process.pid}`,
     "",
@@ -94,5 +95,5 @@ module.exports = async (api, event, args, startTime) => {
   return sendMsg(api, message, threadID, event?.messageID);
 };
 
-module.exports.aliases = ["uptime", "ابتايم", "تشغيل"];
+module.exports.aliases = ["info", "معلومات", "معلوماتي"];
 module.exports._internals = { formatDuration, formatBytes, getMetrics };
