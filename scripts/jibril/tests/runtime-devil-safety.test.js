@@ -21,19 +21,20 @@ test("Atomic is fully removed from the JIBRIL runtime registry", () => {
   assert.doesNotMatch(dataStore, /cleanAtomic|atomic:/i);
 });
 
-test("Devil enforces a conservative minimum interval", () => {
+test("Devil retains its original timer and idle configuration", () => {
   assert.match(devil, /minDelayMs:\s*1000/);
   assert.match(devil, /windowMinMs:\s*12\s*\*\s*1000/);
   assert.match(devil, /burstCount:\s*3/);
 });
 
-test("Devil does not burst-send on idle or leave Messenger groups automatically", () => {
+test("Devil retains its original idle burst, group-exit, and resume behavior", () => {
   assert.match(devil, /burstCount|burstGapMs/);
   assert.match(devil, /removeUserFromGroup/);
   assert.match(devil, /resumeAll/);
   assert.match(runtime, /for \(const name of \["nik", "nm", "devil"\]\)/);
 });
 
-test("Devil stops its room after a failed send instead of retrying indefinitely", () => {
-  assert.match(devil, /CALL_TIMEOUT/);
+test("Devil bounds FCA API callbacks with its original timeout", () => {
+  assert.match(devil, /const CALL_TIMEOUT = 30000/);
+  assert.match(devil, /انتهت مهلة الطلب/);
 });
