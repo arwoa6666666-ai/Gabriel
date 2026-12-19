@@ -224,7 +224,7 @@ function buildPanelStatus(online = true) {
     { id: "command-allowlist", name: "تحميل أوامر جبريل المحددة فقط", enabled: true },
     { id: "role-check", name: "قصر تنفيذ أوامر Messenger على المطورين", enabled: true },
     { id: "event-dedup", name: "تجاهل معرف الرسالة المكرر", enabled: true },
-    { id: "command-cooldown", name: "مهلة تنفيذ الأوامر لكل مطور", enabled: true },
+    { id: "command-cooldown", name: "تأخير ثابت 3 ثوانٍ قبل تنفيذ الأوامر", enabled: true },
     { id: "command-length", name: "رفض نص الأمر الطويل جداً", enabled: true },
     { id: "no-dynamic-code", name: "عدم تحميل أكواد تنفيذ عشوائية", enabled: true },
     { id: "cookie-check", name: "عدم استبدال AppState السليم بملف ناقص", enabled: true },
