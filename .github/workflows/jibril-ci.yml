@@ -1,5 +1,10 @@
 name: JIBRIL CI
 
+# Keep only the newest CI run for this branch; superseded queued runs are cancelled.
+concurrency:
+  group: jibril-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
