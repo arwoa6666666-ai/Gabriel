@@ -8,7 +8,6 @@ const { normalizeData } = require("../JIBRIL/data-store");
 const { canonicalCommand, canExecuteCommand, ALLOWED_COMMANDS } = require("../JIBRIL/command-access");
 const nm = require("../commands/nm");
 const info = require("../commands/info");
-const atomicCommand = require("../commands/atomic");
 const prefixCommand = require("../commands/prefix");
 const unsendCommand = require("../commands/unsend");
 
@@ -58,7 +57,7 @@ test("command access resolves Arabic and English aliases and rejects non-develop
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: false }), false);
   assert.equal(canExecuteCommand({ cmd: "unknown", isDeveloper: true }), false);
-  assert.deepEqual([...ALLOWED_COMMANDS].sort(), ["commands", "nm", "nik", "prefix", "song", "unsend", "info", "addlok", "atomic", "devil"].sort());
+  assert.deepEqual([...ALLOWED_COMMANDS].sort(), ["commands", "nm", "nik", "prefix", "song", "unsend", "info", "addlok", "devil"].sort());
 });
 
 test("nm interval parser handles seconds and minutes and rejects invalid values", () => {
@@ -109,11 +108,11 @@ test("unsend calls the FCA callback signature and only accepts a bot-authored re
   assert.equal(deleted, "bot-message");
 });
 
-test("all ten Jibril command adapters are shipped", () => {
+test("all nine Jibril command adapters are shipped", () => {
   const directory = path.resolve(__dirname, "../../cmds");
   const fs = require("node:fs");
   const files = fs.readdirSync(directory).filter(file => file.endsWith(".js")).sort();
-  assert.deepEqual(files, ["addlok.js", "atomic.js", "commands.js", "devil.js", "info.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js"]);
+  assert.deepEqual(files, ["addlok.js", "commands.js", "devil.js", "info.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js"]);
   for (const file of files) {
     const command = require(path.join(directory, file));
     assert.equal(typeof command.onStart, "function", `${file} must export onStart`);
@@ -124,16 +123,13 @@ test("all ten Jibril command adapters are shipped", () => {
 
 test("new legacy Jibril commands are developer-only and expose event hooks where needed", () => {
   const addlok = require("../commands/addlok");
-  const atomic = require("../commands/atomic");
   const devil = require("../commands/devil");
   assert.equal(typeof addlok, "function");
   assert.equal(typeof addlok.handleEvent, "function");
-  assert.equal(typeof atomic, "function");
   assert.equal(typeof devil, "function");
   assert.equal(typeof devil.handleMessage, "function");
   assert.equal(canExecuteCommand({ cmd: "ديفل", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "addlock", isDeveloper: true }), true);
-  assert.equal(canExecuteCommand({ cmd: "atomic", isDeveloper: false }), false);
 });
 
 test("YouTube song command exposes yt-dlp helpers and parses durations", () => {
@@ -171,33 +167,6 @@ test("data store migrates legacy Atomic intervals and keeps saved IDs", () => {
   assert.equal(data.atomic.rooms["123456"].enabled, true);
   assert.deepEqual(data.atomic.rooms["654321"].timer, { minMs: 10000, maxMs: 30000 });
   assert.equal(data.atomic.rooms.invalid, undefined);
-});
-
-test("Atomic can add a replied-to member and remove the saved ID", async () => {
-  const api = fakeApi();
-  let saved = normalizeData({});
-  const loadData = async () => saved;
-  const saveData = async value => { saved = normalizeData(value); };
-
-  await atomicCommand(api, {
-    threadID: "55555", messageReply: { senderID: "123456" }, messageID: "atomic-add"
-  }, ["atomic", "add"], Date.now(), loadData, saveData, {}, {}, {}, [], "999999",
-  [], [], {}, { isDeveloper: true });
-  assert.deepEqual(saved.atomic.rooms["55555"].savedIds, ["123456"]);
-
-  await atomicCommand(api, {
-    threadID: "55555", messageID: "atomic-remove"
-  }, ["atomic", "remove", "123456"], Date.now(), loadData, saveData, {}, {}, {}, [], "999999",
-  [], [], {}, { isDeveloper: true });
-  assert.deepEqual(saved.atomic.rooms["55555"].savedIds, []);
-  assert.match(api.sent[0].body, /إضافة/);
-  assert.match(api.sent[1].body, /حذف/);
-});
-
-test("Atomic timer parser accepts fixed intervals and bounded ranges", () => {
-  assert.deepEqual(atomicCommand._internals.parseTimer(["30s"]), { minMs: 30000, maxMs: 30000 });
-  assert.deepEqual(atomicCommand._internals.parseTimer(["20s", "40s"]), { minMs: 20000, maxMs: 40000 });
-  assert.equal(atomicCommand._internals.parseTimer(["40s", "20s"]), null);
 });
 
 test("Addlok performs the real addUserToGroup call after only a 1ms local delay", async () => {
