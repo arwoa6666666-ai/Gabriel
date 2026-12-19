@@ -511,7 +511,7 @@ async function handle(req, res) {
     return sendJson(res, 503, { error: "لم يتم ضبط PANEL_ACCESS_TOKEN (يجب أن يكون 32 حرفًا على الأقل)." });
   }
   const authHeader = String(req.headers.authorization || "");
-  const bearer = /^Bearer\\s+(.+)$/i.exec(authHeader);
+  const bearer = /^Bearer\s+(.+)$/i.exec(authHeader);
   const suppliedToken = bearer ? Buffer.from(bearer[1]) : Buffer.alloc(0);
   const expectedToken = Buffer.from(PANEL_ACCESS_TOKEN);
   const tokenValid = suppliedToken.length === expectedToken.length && crypto.timingSafeEqual(suppliedToken, expectedToken);
