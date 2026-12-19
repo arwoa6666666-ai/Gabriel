@@ -3,7 +3,8 @@
 // Secondary FCA integrations: no secondary login and no competing MQTT listener.
 let nexusUtils = null;
 try {
-  nexusUtils = require("nexus-fca/utils");
+  const nexusPackage = require("nexus-fca");
+  nexusUtils = nexusPackage?.utils || null;
 } catch (error) {
   console.warn("[NEXUS GUARD] utility module unavailable:", error.message);
 }
@@ -17,15 +18,16 @@ try {
 }
 
 function inspectPrimarySession(api) {
-  if (!nexusUtils) {
-    return { available: false, safe: null, reason: "Nexus utility module is unavailable" };
+  if (!nexusUtils || typeof nexusUtils !== "object") {
+    return { available: false, safe: null, reason: "Nexus utility exports are unavailable" };
   }
 
   try {
     const appState = typeof api?.getAppState === "function" ? api.getAppState() : null;
     let safe;
-    if (typeof nexusUtils.isSafeAppState === "function") {
-      safe = nexusUtils.isSafeAppState(appState) === true;
+    if (typeof nexusUtils.validateSession === "function") {
+      const result = nexusUtils.validateSession(appState);
+      safe = typeof result === "boolean" ? result : result?.valid === true || result?.isValid === true;
     } else {
       const cookies = Array.isArray(appState) ? appState : [];
       const keys = new Set(cookies.map(cookie => String(cookie?.key || cookie?.name || "")));
@@ -44,7 +46,7 @@ function inspectPrimarySession(api) {
 
 function getCapabilities() {
   return {
-    nexusGuard: Boolean(nexusUtils),
+    nexusGuard: Boolean(nexusUtils && typeof nexusUtils === "object"),
     mostakimE2EEProvider: mostakimAvailable,
     secondaryLoginStarted: false
   };
