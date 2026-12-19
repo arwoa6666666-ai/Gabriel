@@ -462,7 +462,6 @@ module.exports.handleMessage = (event, botID) => {
   }
 };
 
-module.exports.resumeAll = resumeAll;
 
 module.exports.stopAll = () => {
   for (const tid of [...rooms.keys()]) stopRoom(tid);
