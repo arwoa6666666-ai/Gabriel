@@ -25,6 +25,8 @@ test("Devil does not burst-send on idle or leave Messenger groups automatically"
   assert.doesNotMatch(devil, /burstCount|burstGapMs/);
   assert.doesNotMatch(devil, /removeUserFromGroup/);
   assert.match(devil, /توقف الإرسال بعد فترة الصمت/);
+  assert.doesNotMatch(devil, /resumeAll/);
+  assert.match(runtime, /for \(const name of \["nik", "nm"\]\)/);
 });
 
 test("Devil stops its room after a failed send instead of retrying indefinitely", () => {
