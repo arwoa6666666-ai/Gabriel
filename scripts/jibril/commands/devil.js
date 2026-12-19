@@ -296,7 +296,12 @@ async function restoreNickname(room) {
   room.nicknameBusy = true;
   try {
     const cfg = await getCfg(room.ctx);
-    if (cfg.nicknameEnabled === true) {
+    if (cfg.nicknameEnabled === true && !room.nicknameUnsupported) {
+      if (typeof room.api?.changeNickname !== "function") {
+        room.nicknameUnsupported = true;
+        console.warn("[DEVIL NICKNAME] changeNickname is not supported by the active FCA provider");
+        return;
+      }
       await callApi(room.api, "changeNickname", ["｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪", room.tid, String(room.ctx.BOT_ID)]);
     }
   } catch (error) {
@@ -321,6 +326,7 @@ function startRoom(ctx, tid) {
     watch: null,
     nicknameTimer: null,
     nicknameBusy: false,
+    nicknameUnsupported: false,
     lastHuman: Date.now(),
     pausedAt: 0,
     botSentMessages: ctx.botSentMessages || []
