@@ -1,5 +1,7 @@
 "use strict";
 
+const commandCard = require("../command-card");
+
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -167,7 +169,20 @@ module.exports = async (
 
   const query = args.slice(1).join(" ").trim();
   if (!query) {
-    return reply("🎵 اكتب اسم الأغنية بعد الأمر.\nمثال: /اغنية فيروز نسم علينا الهوى");
+    const prefix = String((await loadData())?.prefix || "/");
+    return reply(commandCard({
+      title: "SONG SYSTEM",
+      description: "البحث عن الأغاني وإرسال الملف الصوتي داخل المحادثة.",
+      usage: [
+        `${prefix}اغنية <اسم الأغنية> — البحث والإرسال`,
+        `${prefix}song <اسم الأغنية> — الاسم البديل للأمر`
+      ],
+      notes: [
+        "يبحث في YouTube وSoundCloud.",
+        "الحد الأقصى لمدة المقطع 10 دقائق وحجم الملف 25 ميغابايت.",
+        "يتطلب yt-dlp وFFmpeg على خادم التشغيل."
+      ]
+    }));
   }
   if (busy) return reply("⏳ يوجد تحميل جارٍ، انتظر حتى ينتهي.");
 
