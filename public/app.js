@@ -209,15 +209,16 @@ async function openAppStateModal(id) {
 async function openConfigModal(id) {
   try {
     const config = await api(`/api/sessions/${id}/config`);
-    showModal(`إعدادات الجلسة ${id}`, "جبريل SESSION SETTINGS", `<div class="field-group"><label>اسم البوت</label><input value="جبريل" disabled><div class="field-hint">اسم النظام ثابت: جبريل</div></div><div class="field-group"><label>معرّفات المطوّر المصرّح بها</label><input id="cfgDevIds" value="${escapeHtml(config.developerIds.join(", "))}" placeholder="61500000000000, 61500000000001"><div class="field-hint">افصل بين أكثر من معرّف بفاصلة. الإعدادات مستقلة لكل جلسة. اسم المطوّر في النظام هو جبريل.</div></div><div class="modal-actions"><button class="primary-btn" id="saveConfig">حفظ الإعدادات</button><button class="modal-secondary" id="cancelModal">إلغاء</button></div>`);
+    showModal(`إعدادات الجلسة ${id}`, "جبريل SESSION SETTINGS", `<div class="field-group"><label>اسم البوت</label><input value="جبريل" disabled><div class="field-hint">اسم النظام ثابت: جبريل</div></div><div class="field-group"><label>معرّفات المطوّر المصرّح بها</label><input id="cfgDevIds" value="${escapeHtml(config.developerIds.join(", "))}" placeholder="61500000000000, 61500000000001"><div class="field-hint">افصل بين أكثر من معرّف بفاصلة. الإعدادات مستقلة لكل جلسة. اسم المطوّر في النظام هو جبريل.</div></div><div class="field-group"><label><input id="cfgNicknameEnabled" type="checkbox" ${config.nicknameEnabled ? "checked" : ""}> تفعيل استرجاع كنية جبريل كل 16 ثانية</label><div class="field-hint">｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪ — يعمل في غرف Devil المفعّلة لهذه الجلسة.</div></div><div class="modal-actions"><button class="primary-btn" id="saveConfig">حفظ الإعدادات</button><button class="modal-secondary" id="cancelModal">إلغاء</button></div>`);
     $("#cancelModal").addEventListener("click", closeModal);
     $("#saveConfig").addEventListener("click", async () => {
       const payload = {
-        developerIds: $("#cfgDevIds").value
+        developerIds: $("#cfgDevIds").value,
+        nicknameEnabled: $("#cfgNicknameEnabled").checked
       };
       try {
         await api(`/api/sessions/${id}/config`, { method: "POST", body: JSON.stringify(payload) });
-        toast("تم حفظ إعدادات الجلسة. أعد تشغيلها لتطبيق التغييرات."); closeModal();
+        toast("تم حفظ الإعدادات والكنية."); closeModal();
       } catch (error) { toast(error.message, true); }
     });
   } catch (error) { toast(error.message, true); }
