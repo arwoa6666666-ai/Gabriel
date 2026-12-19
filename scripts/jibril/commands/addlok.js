@@ -1,5 +1,8 @@
 "use strict";
+
+const commandCard = require("../command-card");
 const ID_RE = /^\d{5,25}$/;
+const ADD_DELAY_MS = 1;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function call(api, name, args) {
   return new Promise((resolve, reject) => {
@@ -25,7 +28,22 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   const data = (await loadData()) || {}; data.addlok ||= { list: [], rooms: {} }; data.addlok.list ||= []; data.addlok.rooms ||= {};
   const rest = args.slice(1), action = String(rest[0] || "").toLowerCase();
   const reply = msg => send(api, tid, msg, event.messageID);
-  if (!action) return reply("🔒 ADDLOK للمطور فقط\n/addlok ns ID — حفظ حساب\n/addlok قائمة — عرض المحفوظين\n/addlok on — انتظار خروج عضو وإضافة حساب واحد\n/addlok off — إيقاف الانتظار");
+  if (!action) return reply(commandCard({
+    title: "ADDLOK SYSTEM",
+    description: "إدارة قائمة الحسابات المحفوظة وإضافة حساب عند مغادرة عضو.",
+    usage: [
+      `${String(data.prefix || "/")}addlok ns <ID> — حفظ حساب أو عدة حسابات`,
+      `${String(data.prefix || "/")}addlok قائمة — عرض الحسابات المحفوظة`,
+      `${String(data.prefix || "/")}addlok عرض — اعرض معرّف العضو بعد الرد على رسالته`,
+      `${String(data.prefix || "/")}addlok on — تفعيل الانتظار في المجموعة`,
+      `${String(data.prefix || "/")}addlok off — إيقاف الانتظار`,
+      `${String(data.prefix || "/")}addlok فلتر — مسح القائمة المحفوظة`
+    ],
+    notes: [
+      "عند مغادرة عضو، يحاول النظام إضافة حساب واحد من القائمة المحفوظة.",
+      "التفعيل والإيقاف منفصلان لكل مجموعة."
+    ]
+  }));
   if (["ns", "save"].includes(action)) {
     const ids = rest.slice(1).flatMap(x => String(x).split(/[ ,]+/)).filter(x => ID_RE.test(x));
     const map = new Map(data.addlok.list.filter(x => ID_RE.test(String(x.uid))).map(x => [String(x.uid), x]));
@@ -55,10 +73,11 @@ module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
   cfg.busy = true; await saveData(data);
   try {
     const index = Number(cfg.cursor || 0) % list.length, item = list[index];
-    await sleep(2500);
+    await sleep(ADD_DELAY_MS);
     await call(api, "addUserToGroup", [String(item.uid), tid]);
     cfg.cursor = (index + 1) % list.length; cfg.lastAddedAt = Date.now();
     console.log(`[ADDLOK] Added saved account ${item.uid} after member leave in ${tid}`);
   } catch (e) { console.warn("[ADDLOK] Add failed:", e.message || e); }
   finally { cfg.busy = false; await saveData(data); }
 };
+module.exports._internals = { ADD_DELAY_MS, call };

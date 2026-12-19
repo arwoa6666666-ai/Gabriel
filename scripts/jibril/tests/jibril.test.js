@@ -51,10 +51,15 @@ test("command access resolves Arabic and English aliases and rejects non-develop
   assert.equal(canonicalCommand("delete"), "unsend");
   assert.equal(canonicalCommand("الأوامر"), "commands");
   assert.equal(canonicalCommand("بادئة"), "prefix");
+  assert.equal(canonicalCommand("uptime"), "info");
+  assert.equal(canonicalCommand("ابتايم"), "info");
+  assert.equal(canExecuteCommand({ cmd: "uptime", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: false }), false);
   assert.equal(canExecuteCommand({ cmd: "unknown", isDeveloper: true }), false);
-  assert.deepEqual([...ALLOWED_COMMANDS].sort(), ["commands", "nm", "nik", "prefix", "song", "unsend", "info", "addlok", "atomic", "devil"].sort());
+  assert.equal(canExecuteCommand({ cmd: "atomic", isDeveloper: true }), false);
+  assert.equal(canExecuteCommand({ cmd: "اتوميك", isDeveloper: true }), false);
+  assert.deepEqual([...ALLOWED_COMMANDS].sort(), ["commands", "nm", "nik", "prefix", "song", "unsend", "info", "addlok", "devil"].sort());
 });
 
 test("nm interval parser handles seconds and minutes and rejects invalid values", () => {
@@ -105,11 +110,11 @@ test("unsend calls the FCA callback signature and only accepts a bot-authored re
   assert.equal(deleted, "bot-message");
 });
 
-test("all ten Jibril command adapters are shipped", () => {
+test("all nine Jibril command adapters are shipped", () => {
   const directory = path.resolve(__dirname, "../../cmds");
   const fs = require("node:fs");
   const files = fs.readdirSync(directory).filter(file => file.endsWith(".js")).sort();
-  assert.deepEqual(files, ["addlok.js", "atomic.js", "commands.js", "devil.js", "info.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js"]);
+  assert.deepEqual(files, ["addlok.js", "commands.js", "devil.js", "info.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js"]);
   for (const file of files) {
     const command = require(path.join(directory, file));
     assert.equal(typeof command.onStart, "function", `${file} must export onStart`);
@@ -120,16 +125,13 @@ test("all ten Jibril command adapters are shipped", () => {
 
 test("new legacy Jibril commands are developer-only and expose event hooks where needed", () => {
   const addlok = require("../commands/addlok");
-  const atomic = require("../commands/atomic");
   const devil = require("../commands/devil");
   assert.equal(typeof addlok, "function");
   assert.equal(typeof addlok.handleEvent, "function");
-  assert.equal(typeof atomic, "function");
   assert.equal(typeof devil, "function");
   assert.equal(typeof devil.handleMessage, "function");
   assert.equal(canExecuteCommand({ cmd: "ديفل", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "addlock", isDeveloper: true }), true);
-  assert.equal(canExecuteCommand({ cmd: "atomic", isDeveloper: false }), false);
 });
 
 test("YouTube song command exposes yt-dlp helpers and parses durations", () => {
@@ -145,26 +147,34 @@ test("YouTube song command exposes yt-dlp helpers and parses durations", () => {
   assert.equal(api.formatDuration(222), "3:42");
 });
 
-test("data store preserves valid Atomic room settings", () => {
-  const data = normalizeData({
-    atomic: {
-      rooms: {
-        "123456": {
-          message: "رسالة جبريل",
-          interval: 60000,
-          enabled: true
-        },
-        invalid: {
-          message: "تجاهل",
-          interval: 60000,
-          enabled: true
-        }
-      }
+test("Addlok performs the real addUserToGroup call after only a 1ms local delay", async () => {
+  const addlok = require("../commands/addlok");
+  assert.equal(addlok._internals.ADD_DELAY_MS, 1);
+  const calls = [];
+  let saved = normalizeData({
+    addlok: {
+      list: [{ uid: "987654321", name: "Saved account" }],
+      rooms: { "55555": { enabled: true, cursor: 0 } }
     }
   });
-
-  assert.equal(data.atomic.rooms["123456"].message, "رسالة جبريل");
-  assert.equal(data.atomic.rooms["123456"].interval, 60000);
-  assert.equal(data.atomic.rooms["123456"].enabled, true);
-  assert.equal(data.atomic.rooms.invalid, undefined);
+  const api = {
+    addUserToGroup(uid, tid, callback) {
+      calls.push({ uid, tid, at: Date.now() });
+      callback(null, { success: true });
+    }
+  };
+  const started = Date.now();
+  await addlok.handleEvent(api, {
+    threadID: "55555",
+    logMessageType: "log:unsubscribe",
+    logMessageData: { leftParticipantFbId: "123456789" }
+  }, async () => saved, async value => { saved = normalizeData(value); }, "111111111");
+  assert.equal(calls.length, 1);
+  assert.deepEqual({ uid: calls[0].uid, tid: calls[0].tid }, { uid: "987654321", tid: "55555" });
+  assert.equal(saved.addlok.rooms["55555"].cursor, 0);
+  assert.equal(saved.addlok.rooms["55555"].lastAddedAt > 0, true);
+  assert.equal(saved.addlok.rooms["55555"].busy, false);
+  assert.ok(Date.now() - started < 1000, "local delay and mocked add call should complete without the former 2.5s wait");
 });
+
+

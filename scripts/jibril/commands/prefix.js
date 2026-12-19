@@ -1,5 +1,7 @@
 "use strict";
 
+const commandCard = require("../command-card");
+
 function send(api, text, threadID, replyTo) {
   return new Promise(resolve => {
     let settled = false;
@@ -27,7 +29,19 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   const value = String((Array.isArray(args) ? args.slice(1) : []).join(" ") || "").trim();
 
   if (!value || ["حالة", "status"].includes(value.toLowerCase())) {
-    return reply(`🕊️ بادئة أوامر جبريل الحالية: ${current}\nلتغييرها: ${current}prefix [رمز من 1 إلى 5 محارف]\nلإعادتها: ${current}prefix reset`);
+    return reply(commandCard({
+      title: "PREFIX SYSTEM",
+      description: "إدارة الرمز الذي تبدأ به أوامر JIBRIL.",
+      usage: [
+        `${current}prefix <الرمز> — تعيين بادئة جديدة`,
+        `${current}prefix reset — إعادة البادئة إلى /`,
+        `${current}prefix حالة — عرض البادئة الحالية`
+      ],
+      notes: [
+        `البادئة الحالية: ${current}`,
+        "يجب أن تكون البادئة من 1 إلى 5 محارف دون مسافات."
+      ]
+    }));
   }
   const next = ["reset", "إعادة", "افتراضي"].includes(value.toLowerCase()) ? "/" : value;
   if (next.length > 5 || /\s/.test(next) || /[\u0000-\u001f]/.test(next)) {

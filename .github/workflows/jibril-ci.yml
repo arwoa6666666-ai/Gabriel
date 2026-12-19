@@ -1,0 +1,42 @@
+name: JIBRIL CI
+
+# Keep only the newest CI run for this branch; superseded queued runs are cancelled.
+concurrency:
+  group: jibril-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - main
+      - jibril/rebuild-runtime-and-panel
+      - jibril/review-fixes-2026-12-19
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node.js 24 tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests and static verification
+        run: npm test
+      - name: Summarize production dependency audit
+        if: always()
+        shell: bash
+        run: |
+          npm audit --omit=dev --json > /tmp/jibril-audit.json || true
+          node -e 'const a=require("/tmp/jibril-audit.json"); const v=a.metadata?.vulnerabilities||{}; console.log("Production npm audit:", JSON.stringify(v)); for (const [name,item] of Object.entries(a.vulnerabilities||{})) if (["high","critical"].includes(item.severity)) console.log(JSON.stringify({name,severity:item.severity,isDirect:item.isDirect,fixAvailable:item.fixAvailable,via:item.via.map(x=>typeof x==="string"?x:x.title)}));'

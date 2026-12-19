@@ -33,10 +33,12 @@ async function waitForHealth(url, child) {
   throw lastError || new Error("panel health endpoint did not become ready");
 }
 
-test("password-free angelic panel and isolated two-session APIs work", async () => {
+test("celestial panel requires a private access token for every API route", async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "jibril-panel-test-"));
   const port = await freePort();
   const baseUrl = `http://127.0.0.1:${port}`;
+  const accessToken = "test-panel-access-token-that-is-long-enough";
+  const authHeaders = { authorization: `Bearer ${accessToken}` };
   const cookieState1 = JSON.stringify([{ key: "c_user", value: "111111" }, { key: "xs", value: "test-cookie-one" }]);
   const cookieState2 = JSON.stringify([{ key: "c_user", value: "222222" }, { key: "xs", value: "test-cookie-two" }]);
   const child = spawn(process.execPath, [path.resolve(__dirname, "../../../panel.js")], {
@@ -46,9 +48,10 @@ test("password-free angelic panel and isolated two-session APIs work", async () 
       PORT: String(port),
       HOST: "127.0.0.1",
       JIBRIL_DATA_DIR: dataDir,
+      PANEL_ACCESS_TOKEN: accessToken,
       FACEBOOK_APPSTATE: cookieState1,
       FACEBOOK_APPSTATE_2: cookieState2,
-      AUTO_START_SESSIONS: "false"
+      AUTO_START_SESSIONS: "false",
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -63,39 +66,51 @@ test("password-free angelic panel and isolated two-session APIs work", async () 
 
     const page = await fetch(baseUrl);
     assert.equal(page.status, 200);
-    const legacyLogin = await fetch(`${baseUrl}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const legacyLogin = await fetch(`${baseUrl}/api/login`, { method: "POST", headers: { "content-type": "application/json", ...authHeaders }, body: "{}" });
     assert.equal(legacyLogin.status, 404);
     const html = await page.text();
     assert.match(html, /CELESTIAL CONSOLE/);
+    assert.match(html, /رمز وصول خاص يحمي/);
     assert.doesNotMatch(html, /loginForm|PANEL_PASSWORD|كلمة مرور اللوحة/);
     const styleResponse = await fetch(`${baseUrl}/style.css`);
     assert.equal(styleResponse.status, 200);
-    assert.match(await styleResponse.text(), /CELESTIAL|welcome-hero|angel-seal/i);
+    assert.match(await styleResponse.text(), /JIBRIL CELESTIAL BLUE|welcome-hero|angel-art/i);
+    const angelResponse = await fetch(`${baseUrl}/angel.svg`);
+    assert.equal(angelResponse.status, 200);
+    assert.match(await angelResponse.text(), /ملاك بأجنحة بيضاء/);
     const scriptResponse = await fetch(`${baseUrl}/app.js`);
     assert.equal(scriptResponse.status, 200);
     const script = await scriptResponse.text();
-    assert.match(script, /public-no-password|refreshStatus|renderSessions/);
+    assert.match(script, /refreshStatus|renderSessions/);
+    assert.match(script, /jibrilAccessToken|Bearer/);
     assert.doesNotMatch(script, /loginForm|showLogin|logoutBtn/);
 
-    const statusResponse = await fetch(`${baseUrl}/api/status`);
+    const unauthorizedStatus = await fetch(`${baseUrl}/api/status`);
+    assert.equal(unauthorizedStatus.status, 401);
+    const wrongToken = await fetch(`${baseUrl}/api/status`, { headers: { authorization: "Bearer invalid-token" } });
+    assert.equal(wrongToken.status, 401);
+    const statusResponse = await fetch(`${baseUrl}/api/status`, { headers: authHeaders });
     assert.equal(statusResponse.status, 200);
     const status = await statusResponse.json();
     assert.deepEqual(status.sessions.map(item => item.id), ["1", "2"]);
     assert.equal(status.sessions[0].appStateExists, true);
     assert.equal(status.sessions[1].appStateExists, true);
 
-    assert.equal(status.system.protectionLayers.some(layer => layer.id === "public-panel" && layer.enabled === false), true);
-    assert.equal(status.panel.accessMode, "public-no-password");
+    assert.equal(status.system.protectionLayers.find(layer => layer.id === "panel-access-token")?.enabled, true);
+    assert.equal(status.system.protectionLayers.find(layer => layer.id === "command-cooldown")?.name, "تأخير ثابت 3 ثوانٍ قبل تنفيذ الأوامر");
+    assert.equal(status.panel.accessMode, "token-protected");
 
     const blockedOrigin = await fetch(`${baseUrl}/api/sessions/2/config`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: "https://attacker.example" },
+      headers: { "content-type": "application/json", origin: "https://attacker.example", ...authHeaders },
       body: JSON.stringify({ developerIds: ["12345678901"] })
     });
     assert.equal(blockedOrigin.status, 403);
 
-    const configResponse = await fetch(`${baseUrl}/api/sessions/2/config`);
+    const configResponse = await fetch(`${baseUrl}/api/sessions/2/config`, { headers: authHeaders });
     assert.equal(configResponse.status, 200);
+    const unauthorizedLogs = await fetch(`${baseUrl}/api/sessions/2/logs`);
+    assert.equal(unauthorizedLogs.status, 401);
     const config = await configResponse.json();
     assert.deepEqual(config.developerIds, []);
 

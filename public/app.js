@@ -4,7 +4,7 @@ const state = { sessions: [], activeLogSession: "1", refreshTimer: null, lastSta
 const COMMAND_SECTIONS = [
   { title: "دليل وتشغيل", description: "معلومات جبريل وإعداد بادئة الأوامر", commands: [["/commands", "عرض دليل الأوامر • /help • /اوامر"], ["/uptime", "مدة تشغيل البوت والذاكرة وحمل الجهاز • /ابتايم"], ["/prefix #", "تغيير البادئة إلى الرمز # • /بادئة"]] },
   { title: "حماية المجموعات", description: "الكنيات واسم المجموعة", commands: [["/nik", "إدارة كنيات أعضاء المجموعة وحمايتها • /كنيات"], ["/nm", "حماية اسم المجموعة • /اسم"]] },
-  { title: "أدوات المطور", description: "أدوات جبريل الإضافية للمطورين المعتمدين", commands: [["/addlok", "إدارة قائمة الحسابات المحفوظة والإضافة عند خروج عضو"], ["/devil", "إعداد إرسال الرسائل بمؤقت • إيقاف واستئناف عند الخمول"], ["/atomic", "نظام تكرار مستقل برسالة ومؤقت وأعضاء محفوظين"], ["/unsend", "حذف رسالة البوت بالرد عليها • /delete"], ["/song", "البحث عن أغنية وإرسالها بصيغة MP3 • /اغنية"]] }
+  { title: "أدوات المطور", description: "أدوات جبريل الإضافية للمطورين المعتمدين", commands: [["/addlok", "إدارة قائمة الحسابات المحفوظة والإضافة عند خروج عضو"], ["/devil", "إعداد إرسال الرسائل بمؤقت • إيقاف واستئناف عند الخمول"], ["/unsend", "حذف رسالة البوت بالرد عليها • /delete"], ["/song", "البحث عن أغنية وإرسالها بصيغة MP3 • /اغنية"]] }
 ];
 
 function escapeHtml(value) {
@@ -26,8 +26,44 @@ function toast(message, isError = false) {
   $("#toastArea").appendChild(node);
   setTimeout(() => node.remove(), 3700);
 }
+let panelAccessToken = "";
+let accessPromptDismissed = false;
+try { panelAccessToken = sessionStorage.getItem("jibrilAccessToken") || ""; } catch {}
+
 async function api(url, options = {}) {
-  const response = await fetch(url, { credentials: "same-origin", ...options, headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) } });
+  const request = () => fetch(url, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {}),
+      ...(panelAccessToken ? { Authorization: `Bearer ${panelAccessToken}` } : {})
+    }
+  });
+
+  let response = await request();
+  if (response.status === 401) {
+    panelAccessToken = "";
+    try { sessionStorage.removeItem("jibrilAccessToken"); } catch {}
+    if (accessPromptDismissed) throw new Error("رمز الوصول مطلوب. حدّث الصفحة للمحاولة من جديد.");
+    const entered = window.prompt("أدخل رمز الوصول الخاص بلوحة جبريل:");
+    if (!entered || !entered.trim()) {
+      accessPromptDismissed = true;
+      toast("لم يتم إدخال رمز الوصول. حدّث الصفحة عند الجاهزية.", true);
+      throw new Error("رمز الوصول مطلوب.");
+    }
+    panelAccessToken = entered.trim();
+    try { sessionStorage.setItem("jibrilAccessToken", panelAccessToken); } catch {}
+    response = await request();
+    if (response.status === 401) {
+      panelAccessToken = "";
+      accessPromptDismissed = true;
+      try { sessionStorage.removeItem("jibrilAccessToken"); } catch {}
+      toast("رمز الوصول غير صحيح. حدّث الصفحة وحاول مجددًا.", true);
+      throw new Error("رمز الوصول غير صحيح.");
+    }
+  }
+
   let data = {};
   try { data = await response.json(); } catch {}
   if (!response.ok) throw new Error(data.error || "تعذر تنفيذ الطلب.");
@@ -95,7 +131,7 @@ function renderStatus(data) {
 }
 async function refreshStatus() {
   try { renderStatus(await api("/api/status")); }
-  catch (error) { if (!error.message.includes("انتهت")) toast(error.message, true); }
+  catch (error) { if (!error.message.includes("انتهت") && !error.message.includes("رمز الوصول")) toast(error.message, true); }
 }
 $("#refreshBtn").addEventListener("click", refreshStatus);
 $("#refreshMusicBtn").addEventListener("click", loadMusicStatus);
@@ -209,15 +245,16 @@ async function openAppStateModal(id) {
 async function openConfigModal(id) {
   try {
     const config = await api(`/api/sessions/${id}/config`);
-    showModal(`إعدادات الجلسة ${id}`, "جبريل SESSION SETTINGS", `<div class="field-group"><label>اسم البوت</label><input value="جبريل" disabled><div class="field-hint">اسم النظام ثابت: جبريل</div></div><div class="field-group"><label>معرّفات المطوّر المصرّح بها</label><input id="cfgDevIds" value="${escapeHtml(config.developerIds.join(", "))}" placeholder="61500000000000, 61500000000001"><div class="field-hint">افصل بين أكثر من معرّف بفاصلة. الإعدادات مستقلة لكل جلسة. اسم المطوّر في النظام هو جبريل.</div></div><div class="modal-actions"><button class="primary-btn" id="saveConfig">حفظ الإعدادات</button><button class="modal-secondary" id="cancelModal">إلغاء</button></div>`);
+    showModal(`إعدادات الجلسة ${id}`, "جبريل SESSION SETTINGS", `<div class="field-group"><label>اسم البوت</label><input value="جبريل" disabled><div class="field-hint">اسم النظام ثابت: جبريل</div></div><div class="field-group"><label>معرّفات المطوّر المصرّح بها</label><input id="cfgDevIds" value="${escapeHtml(config.developerIds.join(", "))}" placeholder="61500000000000, 61500000000001"><div class="field-hint">افصل بين أكثر من معرّف بفاصلة. الإعدادات مستقلة لكل جلسة. اسم المطوّر في النظام هو جبريل.</div></div><div class="field-group"><label><input id="cfgNicknameEnabled" type="checkbox" ${config.nicknameEnabled ? "checked" : ""}> تفعيل استرجاع كنية جبريل كل 16 ثانية</label><div class="field-hint">｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪ — يعمل في غرف Devil المفعّلة لهذه الجلسة.</div></div><div class="modal-actions"><button class="primary-btn" id="saveConfig">حفظ الإعدادات</button><button class="modal-secondary" id="cancelModal">إلغاء</button></div>`);
     $("#cancelModal").addEventListener("click", closeModal);
     $("#saveConfig").addEventListener("click", async () => {
       const payload = {
-        developerIds: $("#cfgDevIds").value
+        developerIds: $("#cfgDevIds").value,
+        nicknameEnabled: $("#cfgNicknameEnabled").checked
       };
       try {
         await api(`/api/sessions/${id}/config`, { method: "POST", body: JSON.stringify(payload) });
-        toast("تم حفظ إعدادات الجلسة. أعد تشغيلها لتطبيق التغييرات."); closeModal();
+        toast("تم حفظ الإعدادات والكنية."); closeModal();
       } catch (error) { toast(error.message, true); }
     });
   } catch (error) { toast(error.message, true); }

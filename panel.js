@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const os = require("node:os");
+const { startCooldownError } = require("./scripts/jibril/session-start-guard");
 const { spawn } = require("node:child_process");
 
 const ROOT = __dirname;
@@ -33,6 +34,8 @@ const PANEL_STARTED_AT = Date.now();
 const PANEL_STATUS_FILE = path.join(DATA_DIR, "jibril-panel-status.json");
 let panelStatusTimer = null;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const PANEL_ACCESS_TOKEN = String(process.env.PANEL_ACCESS_TOKEN || "").trim();
+const PANEL_TOKEN_CONFIGURED = PANEL_ACCESS_TOKEN.length >= 32;
 const processes = new Map();
 const output = new Map(SESSION_IDS.map(id => [id, []]));
 
@@ -204,10 +207,10 @@ function buildPanelStatus(online = true) {
   const logicalCores = Math.max(1, cpuList.length || Number(os.availableParallelism?.()) || 1);
   const systemUptimeSeconds = Math.max(0, Math.floor(os.uptime()));
   const protectionLayers = [
-    { id: "public-panel", name: "اللوحة بلا كلمة مرور؛ كل من يملك الرابط يستطيع التحكم", enabled: false },
     { id: "security-headers", name: "رؤوس حماية HTTP للواجهة وواجهات API", enabled: true },
     { id: "csp", name: "سياسة أمان محتوى تمنع السكربتات الخارجية", enabled: true },
     { id: "origin-check", name: "التحقق من مصدر طلبات التعديل", enabled: true },
+    { id: "panel-access-token", name: "رمز وصول خاص لحماية اللوحة وواجهات API", enabled: PANEL_TOKEN_CONFIGURED },
     { id: "body-limit", name: "حد حجم طلبات JSON إلى 2 ميغابايت", enabled: MAX_BODY_BYTES === 2 * 1024 * 1024 },
     { id: "content-type", name: "رفض أجسام الطلبات غير JSON", enabled: true },
     { id: "path-guard", name: "منع الخروج من مجلد ملفات الواجهة", enabled: true },
@@ -219,7 +222,7 @@ function buildPanelStatus(online = true) {
     { id: "command-allowlist", name: "تحميل أوامر جبريل المحددة فقط", enabled: true },
     { id: "role-check", name: "قصر تنفيذ أوامر Messenger على المطورين", enabled: true },
     { id: "event-dedup", name: "تجاهل معرف الرسالة المكرر", enabled: true },
-    { id: "command-cooldown", name: "مهلة تنفيذ الأوامر لكل مطور", enabled: true },
+    { id: "command-cooldown", name: "تأخير ثابت 3 ثوانٍ قبل تنفيذ الأوامر", enabled: true },
     { id: "command-length", name: "رفض نص الأمر الطويل جداً", enabled: true },
     { id: "no-dynamic-code", name: "عدم تحميل أكواد تنفيذ عشوائية", enabled: true },
     { id: "cookie-check", name: "عدم استبدال AppState السليم بملف ناقص", enabled: true },
@@ -229,7 +232,7 @@ function buildPanelStatus(online = true) {
   return {
     service: "jibril-panel",
     online: online === true,
-    accessMode: "public-no-password",
+    accessMode: "token-protected",
     pid: process.pid,
     startedAt: new Date(PANEL_STARTED_AT).toISOString(),
     timestamp: now,
@@ -288,7 +291,8 @@ function getSessionConfig(id) {
   return {
     botName: "جبريل",
     developerName: "جبريل",
-    developerIds: [...new Set(ids.map(String).filter(value => /^[0-9]{5,25}$/.test(value)))]
+    developerIds: [...new Set(ids.map(String).filter(value => /^[0-9]{5,25}$/.test(value)))],
+    nicknameEnabled: readJson(sessionPaths(id).data, {}).devil?.nicknameEnabled === true
   };
 }
 
@@ -311,6 +315,13 @@ function saveSessionConfig(id, body) {
   });
   config.SESSIONS[id] = current;
   writeJsonAtomic(configFile, config);
+  if (typeof body.nicknameEnabled === "boolean") {
+    const dataFile = sessionPaths(id).data;
+    const data = readJson(dataFile, {});
+    data.devil = data.devil && typeof data.devil === "object" ? data.devil : {};
+    data.devil.nicknameEnabled = body.nicknameEnabled;
+    writeJsonAtomic(dataFile, data);
+  }
   return getSessionConfig(id);
 }
 
@@ -320,16 +331,13 @@ const SESSION_RESTART_COOLDOWN_MS = Math.max(0, Number(process.env.SESSION_RESTA
 const SESSION_START_GAP_MS = Math.max(0, Number(process.env.SESSION_START_GAP_MS ?? 90000) || 0);
 const lastStartAt = new Map();
 
+function assertStartAllowed(id) {
+  const reason = startCooldownError(id, Date.now(), lastStartAt, SESSION_RESTART_COOLDOWN_MS, SESSION_START_GAP_MS);
+  if (reason) throw new Error(reason);
+}
+
 function startSession(id) {
-  const now = Date.now();
-  const sinceSame = now - (lastStartAt.get(id) || 0);
-  if (lastStartAt.has(id) && sinceSame < SESSION_RESTART_COOLDOWN_MS) {
-    throw new Error(`انتظر ${Math.ceil((SESSION_RESTART_COOLDOWN_MS - sinceSame) / 1000)} ثانية قبل تشغيل الجلسة ${id} مرة أخرى؛ تكرار تسجيل الدخول السريع قد يقيّد الحساب.`);
-  }
-  const lastAny = Math.max(0, ...[...lastStartAt.values()]);
-  if (lastAny && now - lastAny < SESSION_START_GAP_MS) {
-    throw new Error(`انتظر ${Math.ceil((SESSION_START_GAP_MS - (now - lastAny)) / 1000)} ثانية بين تشغيل جلسة وأخرى.`);
-  }
+  assertStartAllowed(id);
   const current = processes.get(id);
   if (current && current.exitCode === null && current.signalCode === null) {
     throw new Error(`الجلسة ${id} تعمل بالفعل أو يجري إيقافها.`);
@@ -499,7 +507,17 @@ async function handle(req, res) {
   if (pathname === "/health") return sendJson(res, 200, { ok: true, service: "jibril-panel", uptimeSeconds: Math.floor(process.uptime()) });
   if (!pathname.startsWith("/api/")) return serveStatic(req, res, pathname);
 
-  // اللوحة تعمل دون كلمة مرور كما طلب المستخدم. كل طلب تعديل يجب أن يأتي من نفس المصدر.
+  if (!PANEL_TOKEN_CONFIGURED) {
+    return sendJson(res, 503, { error: "لم يتم ضبط PANEL_ACCESS_TOKEN (يجب أن يكون 32 حرفًا على الأقل)." });
+  }
+  const authHeader = String(req.headers.authorization || "");
+  const bearer = /^Bearer\s+(.+)$/i.exec(authHeader);
+  const suppliedToken = bearer ? Buffer.from(bearer[1]) : Buffer.alloc(0);
+  const expectedToken = Buffer.from(PANEL_ACCESS_TOKEN);
+  const tokenValid = suppliedToken.length === expectedToken.length && crypto.timingSafeEqual(suppliedToken, expectedToken);
+  if (!tokenValid) return sendJson(res, 401, { error: "رمز الوصول غير صحيح أو غير موجود." });
+
+  // تحقق Origin طبقة إضافية بجانب رمز الوصول الخاص.
   if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !isSameOrigin(req)) {
     return sendJson(res, 403, { error: "مصدر الطلب غير مسموح." });
   }
@@ -548,6 +566,8 @@ async function handle(req, res) {
       return sendJson(res, 200, { ok: true, ...stopSession(id) });
     }
     if (action === "restart" && req.method === "POST") {
+      // تحقق من مهلة إعادة الدخول قبل إيقاف العملية الحالية حتى لا تبقى الجلسة مطفأة عند الرفض.
+      assertStartAllowed(id);
       const child = processes.get(id);
       if (child && child.exitCode === null && child.signalCode === null) {
         if (!child.killed) child.kill("SIGTERM");

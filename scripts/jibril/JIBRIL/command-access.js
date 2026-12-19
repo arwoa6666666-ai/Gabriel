@@ -1,17 +1,16 @@
 "use strict";
 
-const DEVELOPER_COMMANDS = new Set(["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlok", "atomic", "devil"]);
+const DEVELOPER_COMMANDS = new Set(["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlok", "devil"]);
 const ALLOWED_COMMANDS = new Set(DEVELOPER_COMMANDS);
 const COMMAND_ALIASES = new Map([
   ["commands", "commands"], ["help", "commands"], ["اوامر", "commands"], ["الأوامر", "commands"], ["الاوامر", "commands"], ["مساعدة", "commands"],
   ["prefix", "prefix"], ["بادئة", "prefix"], ["بادئه", "prefix"],
   ["nik", "nik"], ["كنيات", "nik"],
   ["nm", "nm"], ["اسم", "nm"],
-  ["info", "info"], ["معلومات", "info"], ["معلوماتي", "info"],
+  ["info", "info"], ["uptime", "info"], ["ابتايم", "info"], ["أبتايم", "info"], ["معلومات", "info"], ["معلوماتي", "info"],
   ["unsend", "unsend"], ["delete", "unsend"], ["حذف", "unsend"],
   ["song", "song"], ["اغنية", "song"], ["أغنية", "song"], ["اغنيه", "song"],
   ["addlok", "addlok"], ["addlock", "addlok"], ["اضافة", "addlok"], ["إضافة", "addlok"],
-  ["atomic", "atomic"], ["اتوميك", "atomic"],
   ["devil", "devil"], ["ديفل", "devil"]
 ]);
 

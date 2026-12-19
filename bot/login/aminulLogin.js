@@ -1,7 +1,7 @@
 "use strict";
 
 const fs = require("fs-extra");
-const login = require("@vangbanlanhat/fca-unofficial");
+const login = require("@eryxenxdev/fca-v2");
 
 const nameOf = cookie => cookie.key || cookie.name;
 

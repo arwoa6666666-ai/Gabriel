@@ -1,5 +1,7 @@
 "use strict";
 
+const commandCard = require("../command-card");
+
 const { readThread } = require("../JIBRIL/group-info");
 
 // Nik: تغيير كنيات أعضاء المجموعة مع حفظ الأصل واسترجاعه وحماية اختيارية.
@@ -146,14 +148,20 @@ module.exports = async (api, event, args, startTime, loadData, saveData, automic
 
   const rest = args.slice(1);
   const key = norm(rest[0]);
-  if (!rest.length) return reply(
-    "👥 🛡️ Nik — تغيير الكنيات\n\n" +
-    `• ${prefix}nik [الكنية الجديدة] — تغيير كنيات أعضاء المجموعة وتفعيل الحماية\n` +
-    `• ${prefix}nik ايقاف — إيقاف الحماية فقط\n` +
-    `• ${prefix}nik استرجاع — استرجاع الكنيات الأصلية المحفوظة\n` +
-    `• ${prefix}nik حالة — عرض حالة الحماية\n\n` +
-    "⚡ فاصل التغيير: ثانية واحدة لكل عضو."
-  );
+  if (!rest.length) return reply(commandCard({
+    title: "NIK SYSTEM",
+    description: "إدارة كنيات أعضاء المجموعة وحفظ الكنيات الأصلية.",
+    usage: [
+      `${prefix}nik <الكنية الجديدة> — تغيير كنيات الأعضاء وتفعيل الحماية`,
+      `${prefix}nik ايقاف — إيقاف الحماية فقط`,
+      `${prefix}nik استرجاع — استرجاع الكنيات الأصلية المحفوظة`,
+      `${prefix}nik حالة — عرض حالة الحماية`
+    ],
+    notes: [
+      "يُحفظ الاسم الأصلي لكل عضو قبل تغييره.",
+      "فاصل التغيير ثانية واحدة لكل عضو، وتُراجع الحماية كل 30 ثانية."
+    ]
+  }));
 
   if (["ايقاف", "off", "stop"].includes(key)) {
     const was = stopProtection(automicTimers, threadID);

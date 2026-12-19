@@ -18,11 +18,14 @@ const APPSTATE_FILE = path.join(DATA_DIR, `appState${SUFFIX}.json`);
 const { normalizeData } = require("./JIBRIL/data-store");
 const { canExecuteCommand } = require("./JIBRIL/command-access");
 const stats = require("./JIBRIL/stats");
+const secondaryLibraries = require("./secondary-libraries");
 
 const startedAt = Date.now() - process.uptime() * 1000;
 const timers = Object.create(null);
 const seenMessages = new Map();
 const MAX_COMMAND_LENGTH = 1200;
+const COMMAND_DELAY_MS = 3000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const MAX_SEEN_MESSAGES = 5000;
 const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")) || {}; } catch { return {}; } };
 function writeJson(file, value) {
@@ -54,7 +57,7 @@ function commandConfig() {
   return { BOT_NAME: "جبريل", DEV_NAME: "جبريل", DEV_IDS: ids, DEV_ID: ids[0] || "" };
 }
 
-const names = ["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlok", "atomic", "devil"];
+const names = ["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlok", "devil"];
 const handlers = Object.fromEntries(names.map(name => [name, require(`./commands/${name}`)]));
 
 function rememberMessage(messageID) {
@@ -70,6 +73,7 @@ function rememberMessage(messageID) {
 }
 
 async function run(name, { api, event, args, commandName }) {
+  if (sessionIntegrityChecked && !sessionIntegritySafe) return;
   const senderID = String(event?.senderID || event?.userID || event?.author || "");
   if (!developerIds().includes(senderID)) {
     stats.recordUnauthorized(name);
@@ -84,6 +88,7 @@ async function run(name, { api, event, args, commandName }) {
   full.rawText = (Array.isArray(args) ? args : []).join(" ");
   try {
     stats.recordCommand(name, senderID, String(event?.threadID || ""));
+    await sleep(COMMAND_DELAY_MS);
     await handlers[name](api, event, full, startedAt, loadData, saveData, timers, commandConfig(),
       { platform: process.platform, arch: process.arch, node: process.version },
       [], String(api.getCurrentUserID()), names, [], handlers,
@@ -98,10 +103,24 @@ async function run(name, { api, event, args, commandName }) {
 
 // استعادة الحمايات، مزامنة البادئة وملف الجلسة عند تسجيل الدخول.
 let started = false;
+let sessionIntegrityChecked = false;
+let sessionIntegritySafe = true;
 async function start(api) {
   if (started) return;
   started = true;
   const botID = String(api.getCurrentUserID());
+  const guard = secondaryLibraries.inspectPrimarySession(api);
+  sessionIntegrityChecked = true;
+  sessionIntegritySafe = !(guard.available && guard.safe !== true);
+  if (guard.available && guard.safe) console.log("[NEXUS GUARD] session cookie integrity: OK");
+  else console.warn("[NEXUS GUARD] session cookie integrity:", guard.reason);
+  if (!sessionIntegritySafe) {
+    console.error("[NEXUS GUARD] JIBRIL command and event handlers are disabled until the session AppState is corrected.");
+    writeJson(STATUS_FILE, { online: false, botId: "", sessionId: SESSION_ID, updatedAt: new Date().toISOString(), sessionGuard: "rejected" });
+    return;
+  }
+  const capabilities = secondaryLibraries.getCapabilities();
+  console.log("[MOSTAKIM E2EE] provider:", capabilities.mostakimE2EEProvider ? "available as optional secondary engine" : "unavailable");
   const currentData = await loadData();
   if (global.GoatBot?.config && currentData.prefix) global.GoatBot.config.prefix = currentData.prefix;
 
@@ -120,7 +139,7 @@ async function start(api) {
   saveCookies();
   setInterval(beat, 10000).unref();
   setInterval(saveCookies, 10 * 60 * 1000).unref();
-  for (const name of ["nik", "nm", "atomic", "devil"]) {
+  for (const name of ["nik", "nm", "devil"]) {
     try {
       await handlers[name].resumeAll?.({
         api,
@@ -142,9 +161,9 @@ function command(name, aliases, description) {
       description: { en: description }, guide: { en: `{pn}` } },
     onStart: context => run(name, context),
     ...(name === "commands" ? { onLoad: ({ api }) => { start(api).catch(error => console.error("[جبريل]", error.message)); } } : {}),
-    ...(name === "addlok" ? { onEvent: ({ api, event }) => handlers.addlok.handleEvent?.(api, event, loadData, saveData, String(api.getCurrentUserID())) } : {}),
-    ...(name === "devil" ? { onEvent: ({ api, event }) => handlers.devil.handleMessage?.(event, String(api.getCurrentUserID())) } : {})
+    ...(name === "addlok" ? { onEvent: ({ api, event }) => { if (sessionIntegrityChecked && !sessionIntegritySafe) return; return handlers.addlok.handleEvent?.(api, event, loadData, saveData, String(api.getCurrentUserID())); } } : {}),
+    ...(name === "devil" ? { onEvent: ({ api, event }) => { if (sessionIntegrityChecked && !sessionIntegritySafe) return; return handlers.devil.handleMessage?.(event, String(api.getCurrentUserID()), loadData, saveData, api); } } : {}),
   };
 }
 
-module.exports = { command, start, SESSION_ID, DATA_FILE, STATUS_FILE, APPSTATE_FILE, loadData, saveData };
+module.exports = { command, start, SESSION_ID, DATA_FILE, STATUS_FILE, APPSTATE_FILE, COMMAND_DELAY_MS, loadData, saveData };

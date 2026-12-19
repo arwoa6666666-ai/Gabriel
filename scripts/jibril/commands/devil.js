@@ -1,5 +1,7 @@
 "use strict";
 
+const commandCard = require("../command-card");
+
 const rooms = new Map();
 
 const tuning = {
@@ -13,7 +15,10 @@ const tuning = {
   windowMinMs: 12 * 1000
 };
 
-const UNIT_MS = { s: 1000, d: 60000, m: 60000 };
+const UNIT_MS = { s: 1000, c: 60000, d: 60000, m: 60000 };
+const AUTO_TIMER_MS = 6 * 60 * 60 * 1000;
+const RANDOM_TIMER = { mode: "window", min: 12000, max: 60000 };
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
 const CALL_TIMEOUT = 30000;
 
 const norm = s => String(s || "").trim().toLowerCase()
@@ -89,7 +94,16 @@ function sendMsg(api, text, threadID, replyTo) {
 
 async function getCfg(ctx) {
   const data = (await ctx.loadData()) || {};
-  return data.devil || {};
+  data.devil ||= {};
+  const cfg = data.devil;
+  const changedAt = Number(cfg.timerChangedAt) || 0;
+  if (!validTimer(cfg.timer) || !changedAt || Date.now() - changedAt >= AUTO_TIMER_MS) {
+    cfg.timer = { ...RANDOM_TIMER };
+    cfg.timerChangedAt = Date.now();
+    cfg.timerAutoChangedAt = cfg.timerChangedAt;
+    await ctx.saveData(data);
+  }
+  return cfg;
 }
 
 async function persistRoom(ctx, tid, enabled) {
@@ -105,7 +119,7 @@ async function persistRoom(ctx, tid, enabled) {
 }
 
 function parseDur(token) {
-  const match = /^(\d+(?:\.\d+)?)([sdm])$/i.exec(String(token).trim());
+  const match = /^(\d+(?:\.\d+)?)([scdm])$/i.exec(String(token).trim());
   if (!match) return null;
 
   const unit = match[2].toLowerCase();
@@ -141,7 +155,7 @@ function parseTimer(tokens) {
   }
 
   const value = values[0];
-  const mode = force || (value.unit === "s" ? "fixed" : "window");
+  const mode = force || (value.unit === "s" || (value.unit === "c" && value.ms > 60000) ? "fixed" : "window");
 
   if (mode === "fixed") {
     const ms = Math.max(tuning.minDelayMs, value.ms);
@@ -166,7 +180,7 @@ function validTimer(timer) {
 function describeTimer(timer) {
   if (!validTimer(timer)) return "غير مضبوط";
   const fmt = ms => ms % 60000 === 0
-    ? `${ms / 60000}d`
+    ? `${ms / 60000}c`
     : `${Math.round(ms / 100) / 10}s`;
 
   if (timer.mode === "fixed") return `ثابت كل ${fmt(timer.min)}`;
@@ -181,8 +195,18 @@ function nextDelay(timer) {
   return Math.min(timer.max, Math.max(timer.min, rounded));
 }
 
+function randomFooter() {
+  let value = "";
+  for (let i = 0; i < 12; i++) value += LETTERS[Math.floor(Math.random() * LETTERS.length)];
+  return "⟡ " + value + " ⟡";
+}
+
+function formatDevilMessage(message) {
+  return "𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆\n" + String(message) + "\n" + randomFooter();
+}
+
 async function post(room, message) {
-  const info = await sendMsg(room.api, message, room.tid);
+  const info = await sendMsg(room.api, formatDevilMessage(message), room.tid);
 
   if (info?.messageID && Array.isArray(room.botSentMessages)) {
     room.botSentMessages.push(info.messageID);
@@ -199,6 +223,7 @@ function stopRoom(tid) {
   room.stopped = true;
   clearTimeout(room.timer);
   clearTimeout(room.watch);
+  clearInterval(room.nicknameTimer);
   rooms.delete(key);
   return true;
 }
@@ -268,6 +293,26 @@ async function leaveRoom(room) {
   }
 }
 
+async function restoreNickname(room) {
+  if (room.stopped || room.nicknameBusy) return;
+  room.nicknameBusy = true;
+  try {
+    const cfg = await getCfg(room.ctx);
+    if (cfg.nicknameEnabled === true && !room.nicknameUnsupported) {
+      if (typeof room.api?.changeNickname !== "function") {
+        room.nicknameUnsupported = true;
+        console.warn("[DEVIL NICKNAME] changeNickname is not supported by the active FCA provider");
+        return;
+      }
+      await callApi(room.api, "changeNickname", ["｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪", room.tid, String(room.ctx.BOT_ID)]);
+    }
+  } catch (error) {
+    console.error("[DEVIL NICKNAME] " + room.tid + ": " + errText(error));
+  } finally {
+    room.nicknameBusy = false;
+  }
+}
+
 function startRoom(ctx, tid) {
   tid = String(tid);
   stopRoom(tid);
@@ -281,6 +326,9 @@ function startRoom(ctx, tid) {
     sending: false,
     timer: null,
     watch: null,
+    nicknameTimer: null,
+    nicknameBusy: false,
+    nicknameUnsupported: false,
     lastHuman: Date.now(),
     pausedAt: 0,
     botSentMessages: ctx.botSentMessages || []
@@ -317,6 +365,9 @@ function startRoom(ctx, tid) {
   };
 
   sendLoop(room);
+  restoreNickname(room);
+  room.nicknameTimer = setInterval(() => restoreNickname(room), 16000);
+  room.nicknameTimer.unref?.();
   room.watch = setTimeout(tick, tuning.pollMs);
   return room;
 }
@@ -364,38 +415,48 @@ module.exports = async (
   const key = norm(rest[0]);
 
   if (!rest.length && !event?.messageReply?.body) {
-    return reply(
-      "😈 Devil — تكرار رسائل ذكي\n\n" +
-      `• ${prefix}devil <الرسالة> — حفظ الرسالة\n` +
-      `• ${prefix}devil مؤقت <الفاصل> — ضبط المؤقت\n` +
-      `• ${prefix}devil room — تشغيل في المجموعة\n` +
-      `• ${prefix}devil off — إيقاف هنا\n` +
-      `• ${prefix}devil off all — إيقاف الكل\n` +
-      `• ${prefix}devil info — المعلومات\n` +
-      `• ${prefix}devil تحديث — مسح الإعدادات\n\n` +
-      "56s: ثابت كل 56 ثانية\n" +
-      "1d: عشوائي من 12 إلى 60 ثانية\n" +
-      "25s 48s أو 25s-48s: عشوائي بينهما\n" +
-      "ثابت 1d أو عشوائي 56s\n\n" +
-      "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف 16 دقيقة، وبعدها يخرج إن لم يعد النشاط."
-    );
+    return reply(commandCard({
+      title: "DEVIL SYSTEM",
+      description: "نظام رسائل ذكي مع مؤقت عام للغرف المفعّلة.",
+      usage: [
+        `${prefix}devil <الرسالة> — حفظ الرسالة`,
+        `${prefix}devil مؤقت — ضبط المؤقت العام`,
+        `${prefix}devil room — تشغيل DEVIL في المجموعة الحالية`,
+        `${prefix}devil off — إيقاف المجموعة الحالية`,
+        `${prefix}devil off all — إيقاف جميع المجموعات`,
+        `${prefix}devil info — عرض الإعدادات`,
+        `${prefix}devil تحديث — مسح إعدادات الرسائل`
+      ],
+      notes: [
+        "18s = 18 ثانية ثابتة، و17c = 17 دقيقة ثابتة.",
+        "47s-67s أو 67c-88c = اختيار عشوائي بين الحدين.",
+        "1c = المؤقت العشوائي الافتراضي من 12 إلى 60 ثانية.",
+        "يُحفظ المؤقت لجميع الغرف، لكن كل مجموعة تحتاج إلى تفعيل مستقل بأمر room.",
+        "يتغيّر المؤقت تلقائيًا كل 6 ساعات إذا لم يحدّثه المطوّر.",
+        "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف 16 دقيقة، وبعدها يخرج إن استمر الخمول."
+      ]
+    }));
   }
 
   if (["مؤقت", "موقت", "timer"].includes(key)) {
     const tokens = rest.slice(1);
     if (!tokens.length) {
-      return reply(`⏱ المؤقت الحالي: ${describeTimer(d.timer)}`);
+      d.timerPrompt = { developerId: String(event?.senderID || event?.userID || ""), requestedAt: Date.now() };
+      await saveData(data);
+      return reply("⏱ اكتب الفاصل الآن وسأحفظه مباشرة. أمثلة: 18s | 17c | 47s-67s | 67c-88c | 1c");
     }
 
     const timer = parseTimer(tokens);
     if (!timer) {
       return reply(
         "⚠️ صيغة غير صحيحة.\n" +
-        "أمثلة: 56s | 1d | 25s 48s | 25s-48s | ثابت 1d"
+        "أمثلة: 18s | 17c | 47s-67s | 67c-88c | 1c"
       );
     }
 
     d.timer = timer;
+    d.timerChangedAt = Date.now();
+    delete d.timerPrompt;
     await saveData(data);
     return reply(`✅ تم حفظ المؤقت: ${describeTimer(timer)}`);
   }
@@ -498,23 +559,42 @@ module.exports = async (
   return reply(`✅ تم حفظ الرسالة:\n${message}`);
 };
 
-module.exports.handleMessage = (event, botID) => {
+module.exports.handleMessage = async (event, botID, loadData, saveData, api) => {
+  const senderID = String(event?.senderID || event?.userID || "");
+  if (!event?.messageID || !senderID || senderID === String(botID || "")) return;
+
+  if (typeof loadData === "function" && typeof saveData === "function") {
+    const data = (await loadData()) || {};
+    const prompt = data.devil?.timerPrompt;
+    if (prompt && prompt.developerId === senderID) {
+      if (Date.now() - Number(prompt.requestedAt || 0) > 10 * 60 * 1000) {
+        delete data.devil.timerPrompt;
+        await saveData(data);
+      } else {
+        const timer = parseTimer([String(event?.body || "").trim()]);
+        if (timer) {
+          data.devil.timer = timer;
+          data.devil.timerChangedAt = Date.now();
+          delete data.devil.timerPrompt;
+          await saveData(data);
+          await sendMsg(api, "✅ تم حفظ المؤقت العام لكل مجموعات Devil: " + describeTimer(timer), String(event.threadID), event.messageID);
+          return;
+        }
+        await sendMsg(api, "⚠️ صيغة غير صحيحة. أمثلة: 18s | 17c | 47s-67s | 67c-88c | 1c", String(event.threadID), event.messageID);
+        return;
+      }
+    }
+  }
+
   const tid = String(event?.threadID || "");
   const room = rooms.get(tid);
-
-  if (
-    !room ||
-    !event?.messageID ||
-    String(event?.senderID || event?.userID || "") === String(botID || "")
-  ) return;
-
+  if (!room) return;
   room.lastHuman = Date.now();
-
   if (room.state === "paused") {
     room.state = "active";
     room.pausedAt = 0;
     clearTimeout(room.timer);
-    console.log(`[DEVIL] ${tid}: استئناف بعد نشاط بشري`);
+    console.log("[DEVIL] " + tid + ": استئناف بعد نشاط بشري");
     sendLoop(room);
   }
 };
@@ -530,6 +610,7 @@ module.exports._internals = {
   parseTimer,
   nextDelay,
   describeTimer,
+  formatDevilMessage,
   rooms
 };
 module.exports._parseInterval = token => {
