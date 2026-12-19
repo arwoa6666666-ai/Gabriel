@@ -33,7 +33,7 @@ async function waitForHealth(url, child) {
   throw lastError || new Error("panel health endpoint did not become ready");
 }
 
-test("password-free angelic panel and isolated two-session APIs work", async () => {
+test("password-protected angelic panel and isolated two-session APIs work", async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "jibril-panel-test-"));
   const port = await freePort();
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -48,7 +48,8 @@ test("password-free angelic panel and isolated two-session APIs work", async () 
       JIBRIL_DATA_DIR: dataDir,
       FACEBOOK_APPSTATE: cookieState1,
       FACEBOOK_APPSTATE_2: cookieState2,
-      AUTO_START_SESSIONS: "false"
+      AUTO_START_SESSIONS: "false",
+      PANEL_PASSWORD: "JIBRIL_TEST_PASSWORD_123"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -61,40 +62,44 @@ test("password-free angelic panel and isolated two-session APIs work", async () 
     const health = await waitForHealth(baseUrl, child);
     assert.equal(health.ok, true);
 
-    const page = await fetch(baseUrl);
+    const unauthorizedPage = await fetch(baseUrl);
+    assert.equal(unauthorizedPage.status, 401);
+    assert.match(unauthorizedPage.headers.get("www-authenticate") || "", /Basic/);
+    const auth = { Authorization: "Basic " + Buffer.from("jibril:JIBRIL_TEST_PASSWORD_123").toString("base64") };
+    const page = await fetch(baseUrl, { headers: auth });
     assert.equal(page.status, 200);
-    const legacyLogin = await fetch(`${baseUrl}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const legacyLogin = await fetch(`${baseUrl}/api/login`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: "{}" });
     assert.equal(legacyLogin.status, 404);
     const html = await page.text();
     assert.match(html, /CELESTIAL CONSOLE/);
     assert.doesNotMatch(html, /loginForm|PANEL_PASSWORD|كلمة مرور اللوحة/);
-    const styleResponse = await fetch(`${baseUrl}/style.css`);
+    const styleResponse = await fetch(`${baseUrl}/style.css`, { headers: auth });
     assert.equal(styleResponse.status, 200);
     assert.match(await styleResponse.text(), /CELESTIAL|welcome-hero|angel-seal/i);
-    const scriptResponse = await fetch(`${baseUrl}/app.js`);
+    const scriptResponse = await fetch(`${baseUrl}/app.js`, { headers: auth });
     assert.equal(scriptResponse.status, 200);
     const script = await scriptResponse.text();
     assert.match(script, /public-no-password|refreshStatus|renderSessions/);
     assert.doesNotMatch(script, /loginForm|showLogin|logoutBtn/);
 
-    const statusResponse = await fetch(`${baseUrl}/api/status`);
+    const statusResponse = await fetch(`${baseUrl}/api/status`, { headers: auth });
     assert.equal(statusResponse.status, 200);
     const status = await statusResponse.json();
     assert.deepEqual(status.sessions.map(item => item.id), ["1", "2"]);
     assert.equal(status.sessions[0].appStateExists, true);
     assert.equal(status.sessions[1].appStateExists, true);
 
-    assert.equal(status.system.protectionLayers.some(layer => layer.id === "public-panel" && layer.enabled === false), true);
-    assert.equal(status.panel.accessMode, "public-no-password");
+    assert.equal(status.system.protectionLayers.some(layer => layer.id === "panel-password" && layer.enabled === true), true);
+    assert.equal(status.panel.accessMode, "basic-auth");
 
     const blockedOrigin = await fetch(`${baseUrl}/api/sessions/2/config`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: "https://attacker.example" },
+      headers: { ...auth, "content-type": "application/json", origin: "https://attacker.example" },
       body: JSON.stringify({ developerIds: ["12345678901"] })
     });
     assert.equal(blockedOrigin.status, 403);
 
-    const configResponse = await fetch(`${baseUrl}/api/sessions/2/config`);
+    const configResponse = await fetch(`${baseUrl}/api/sessions/2/config`, { headers: auth });
     assert.equal(configResponse.status, 200);
     const config = await configResponse.json();
     assert.deepEqual(config.developerIds, []);

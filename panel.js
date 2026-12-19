@@ -33,6 +33,11 @@ const PANEL_STARTED_AT = Date.now();
 const PANEL_STATUS_FILE = path.join(DATA_DIR, "jibril-panel-status.json");
 let panelStatusTimer = null;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const PANEL_PASSWORD = String(process.env.PANEL_PASSWORD || "");
+if (Buffer.byteLength(PANEL_PASSWORD, "utf8") < 12) {
+  throw new Error("PANEL_PASSWORD is required and must be at least 12 bytes.");
+}
+const PANEL_PASSWORD_HASH = crypto.createHash("sha256").update(PANEL_PASSWORD, "utf8").digest();
 const processes = new Map();
 const output = new Map(SESSION_IDS.map(id => [id, []]));
 
@@ -204,7 +209,7 @@ function buildPanelStatus(online = true) {
   const logicalCores = Math.max(1, cpuList.length || Number(os.availableParallelism?.()) || 1);
   const systemUptimeSeconds = Math.max(0, Math.floor(os.uptime()));
   const protectionLayers = [
-    { id: "public-panel", name: "اللوحة بلا كلمة مرور؛ كل من يملك الرابط يستطيع التحكم", enabled: false },
+    { id: "panel-password", name: "مصادقة كلمة مرور للوحة عبر HTTPS Basic Auth", enabled: true },
     { id: "security-headers", name: "رؤوس حماية HTTP للواجهة وواجهات API", enabled: true },
     { id: "csp", name: "سياسة أمان محتوى تمنع السكربتات الخارجية", enabled: true },
     { id: "origin-check", name: "التحقق من مصدر طلبات التعديل", enabled: true },
@@ -229,7 +234,7 @@ function buildPanelStatus(online = true) {
   return {
     service: "jibril-panel",
     online: online === true,
-    accessMode: "public-no-password",
+    accessMode: "basic-auth",
     pid: process.pid,
     startedAt: new Date(PANEL_STARTED_AT).toISOString(),
     timestamp: now,
@@ -482,6 +487,19 @@ function serveStatic(req, res, pathname) {
   });
 }
 
+function isAuthorized(req) {
+  const header = String(req.headers.authorization || "");
+  const match = /^Basic\\s+([A-Za-z0-9+/=]+)$/i.exec(header);
+  if (!match) return false;
+  let decoded;
+  try { decoded = Buffer.from(match[1], "base64").toString("utf8"); }
+  catch { return false; }
+  const separator = decoded.indexOf(":");
+  if (separator < 0 || decoded.slice(0, separator) !== "jibril") return false;
+  const supplied = crypto.createHash("sha256").update(decoded.slice(separator + 1), "utf8").digest();
+  return crypto.timingSafeEqual(supplied, PANEL_PASSWORD_HASH);
+}
+
 function isSameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
@@ -497,9 +515,18 @@ async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
   const pathname = decodeURIComponent(url.pathname);
   if (pathname === "/health") return sendJson(res, 200, { ok: true, service: "jibril-panel", uptimeSeconds: Math.floor(process.uptime()) });
+  if (!isAuthorized(req)) {
+    res.writeHead(401, {
+      "WWW-Authenticate": 'Basic realm="JIBRIL Control Panel", charset="UTF-8"',
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    });
+    res.end("Authentication required");
+    return;
+  }
   if (!pathname.startsWith("/api/")) return serveStatic(req, res, pathname);
 
-  // اللوحة تعمل دون كلمة مرور كما طلب المستخدم. كل طلب تعديل يجب أن يأتي من نفس المصدر.
+  // المصادقة مطلوبة لكل الواجهة وواجهات API، بما فيها عمليات القراءة والتعديل.
   if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !isSameOrigin(req)) {
     return sendJson(res, 403, { error: "مصدر الطلب غير مسموح." });
   }
