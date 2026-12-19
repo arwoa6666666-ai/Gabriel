@@ -49,7 +49,8 @@ async function api(url, options = {}) {
     const entered = window.prompt("أدخل رمز الوصول الخاص بلوحة جبريل:");
     if (!entered || !entered.trim()) {
       accessPromptDismissed = true;
-      throw new Error("يلزم إدخال رمز الوصول لفتح لوحة التحكم.");
+      toast("لم يتم إدخال رمز الوصول. حدّث الصفحة عند الجاهزية.", true);
+      throw new Error("رمز الوصول مطلوب.");
     }
     panelAccessToken = entered.trim();
     try { sessionStorage.setItem("jibrilAccessToken", panelAccessToken); } catch {}
@@ -58,7 +59,8 @@ async function api(url, options = {}) {
       panelAccessToken = "";
       accessPromptDismissed = true;
       try { sessionStorage.removeItem("jibrilAccessToken"); } catch {}
-      throw new Error("رمز الوصول غير صحيح. حدّث الصفحة وحاول مجددًا.");
+      toast("رمز الوصول غير صحيح. حدّث الصفحة وحاول مجددًا.", true);
+      throw new Error("رمز الوصول غير صحيح.");
     }
   }
 
@@ -129,7 +131,7 @@ function renderStatus(data) {
 }
 async function refreshStatus() {
   try { renderStatus(await api("/api/status")); }
-  catch (error) { if (!error.message.includes("انتهت")) toast(error.message, true); }
+  catch (error) { if (!error.message.includes("انتهت") && !error.message.includes("رمز الوصول")) toast(error.message, true); }
 }
 $("#refreshBtn").addEventListener("click", refreshStatus);
 $("#refreshMusicBtn").addEventListener("click", loadMusicStatus);
