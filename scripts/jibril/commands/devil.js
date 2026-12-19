@@ -5,12 +5,10 @@ const rooms = new Map();
 const tuning = {
   pollMs: 3000,
   silenceMs: 3 * 60 * 1000,
-  burstCount: 3,
-  burstGapMs: 1000,
   pauseMs: 16 * 60 * 1000,
-  minDelayMs: 1000,
+  minDelayMs: 60000,
   idleRetryMs: 5000,
-  windowMinMs: 12 * 1000
+  windowMinMs: 60 * 1000
 };
 
 const UNIT_MS = { s: 1000, d: 60000, m: 60000 };
@@ -217,7 +215,13 @@ async function sendLoop(room) {
 
   room.sending = true;
   try {
-    await post(room, String(cfg.message));
+    const sent = await post(room, String(cfg.message));
+    if (!sent) {
+      stopRoom(room.tid);
+      await persistRoom(room.ctx, room.tid, false).catch(() => {});
+      console.error(`[DEVIL] ${room.tid}: تم إيقاف الإرسال بعد فشل الطلب`);
+      return;
+    }
   } finally {
     room.sending = false;
   }
@@ -233,16 +237,8 @@ async function enterPause(room) {
   room.state = "paused";
   room.pausedAt = Date.now();
 
-  const cfg = await getCfg(room.ctx);
-  if (cfg.message) {
-    for (let i = 0; i < tuning.burstCount; i++) {
-      if (room.stopped || room.state !== "paused") return;
-      await post(room, String(cfg.message));
-      if (i < tuning.burstCount - 1) await sleep(tuning.burstGapMs);
-    }
-  }
-
-  console.log(`[DEVIL] ${room.tid}: توقف مؤقت بعد الصمت`);
+  // لا ترسل رسائل إضافية عند الخمول؛ أوقف النشاط بدل تكثيفه.
+  console.log(`[DEVIL] ${room.tid}: توقف الإرسال بعد فترة الصمت`);
 }
 
 async function leaveRoom(room) {
@@ -257,15 +253,8 @@ async function leaveRoom(room) {
     console.error(`[DEVIL] تعذر حفظ خروج ${tid}:`, errText(error));
   }
 
-  try {
-    await callApi(ctx.api, "removeUserFromGroup", [
-      String(ctx.BOT_ID),
-      String(tid)
-    ]);
-    console.log(`[DEVIL] ${tid}: خرج البوت بعد استمرار الصمت`);
-  } catch (error) {
-    console.error(`[DEVIL] تعذر الخروج من ${tid}:`, errText(error));
-  }
+  // لا يغادر الحساب المجموعة تلقائيًا؛ يوقف الأمر ويحفظ الحالة فقط.
+  console.log(`[DEVIL] ${tid}: أُوقف الأمر بعد استمرار الخمول`);
 }
 
 function startRoom(ctx, tid) {
@@ -373,11 +362,10 @@ module.exports = async (
       `• ${prefix}devil off all — إيقاف الكل\n` +
       `• ${prefix}devil info — المعلومات\n` +
       `• ${prefix}devil تحديث — مسح الإعدادات\n\n` +
-      "56s: ثابت كل 56 ثانية\n" +
-      "1d: عشوائي من 12 إلى 60 ثانية\n" +
-      "25s 48s أو 25s-48s: عشوائي بينهما\n" +
-      "ثابت 1d أو عشوائي 56s\n\n" +
-      "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف 16 دقيقة، وبعدها يخرج إن لم يعد النشاط."
+      "60s: أقل فاصل مسموح بين الرسائل\n" +
+      "1d: فاصل 60 ثانية\n" +
+      "أي قيمة أقل من 60 ثانية تُرفع إلى 60 ثانية\n\n" +
+      "بعد 3 دقائق صمت يتوقف الإرسال دون إرسال دفعة رسائل، وبعد استمرار الخمول 16 دقيقة يُوقف الأمر فقط دون مغادرة المجموعة."
     );
   }
 
@@ -391,7 +379,7 @@ module.exports = async (
     if (!timer) {
       return reply(
         "⚠️ صيغة غير صحيحة.\n" +
-        "أمثلة: 56s | 1d | 25s 48s | 25s-48s | ثابت 1d"
+        "أمثلة: 60s | 1d | 60s 90s | ثابت 1d (الحد الأدنى 60 ثانية)"
       );
     }
 
@@ -453,7 +441,7 @@ module.exports = async (
         0,
         tuning.pauseMs - (Date.now() - room.pausedAt)
       );
-      status = `⏸ توقف مؤقت — الخروج بعد ${Math.ceil(left / 1000)} ثانية إن لم يعد النشاط`;
+      status = `⏸ توقف مؤقت — إيقاف الأمر بعد ${Math.ceil(left / 1000)} ثانية إن لم يعد النشاط`;
     }
 
     return reply(
