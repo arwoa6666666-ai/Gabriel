@@ -13,7 +13,10 @@ const tuning = {
   windowMinMs: 12 * 1000
 };
 
-const UNIT_MS = { s: 1000, d: 60000, m: 60000 };
+const UNIT_MS = { s: 1000, c: 60000, d: 60000, m: 60000 };
+const AUTO_TIMER_MS = 6 * 60 * 60 * 1000;
+const RANDOM_TIMER = { mode: "window", min: 12000, max: 60000 };
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
 const CALL_TIMEOUT = 30000;
 
 const norm = s => String(s || "").trim().toLowerCase()
@@ -89,7 +92,16 @@ function sendMsg(api, text, threadID, replyTo) {
 
 async function getCfg(ctx) {
   const data = (await ctx.loadData()) || {};
-  return data.devil || {};
+  data.devil ||= {};
+  const cfg = data.devil;
+  const changedAt = Number(cfg.timerChangedAt) || 0;
+  if (!validTimer(cfg.timer) || !changedAt || Date.now() - changedAt >= AUTO_TIMER_MS) {
+    cfg.timer = { ...RANDOM_TIMER };
+    cfg.timerChangedAt = Date.now();
+    cfg.timerAutoChangedAt = cfg.timerChangedAt;
+    await ctx.saveData(data);
+  }
+  return cfg;
 }
 
 async function persistRoom(ctx, tid, enabled) {
@@ -105,7 +117,7 @@ async function persistRoom(ctx, tid, enabled) {
 }
 
 function parseDur(token) {
-  const match = /^(\d+(?:\.\d+)?)([sdm])$/i.exec(String(token).trim());
+  const match = /^(\d+(?:\.\d+)?)([scdm])$/i.exec(String(token).trim());
   if (!match) return null;
 
   const unit = match[2].toLowerCase();
@@ -141,7 +153,7 @@ function parseTimer(tokens) {
   }
 
   const value = values[0];
-  const mode = force || (value.unit === "s" ? "fixed" : "window");
+  const mode = force || (value.unit === "s" || (value.unit === "c" && value.ms > 60000) ? "fixed" : "window");
 
   if (mode === "fixed") {
     const ms = Math.max(tuning.minDelayMs, value.ms);
@@ -166,7 +178,7 @@ function validTimer(timer) {
 function describeTimer(timer) {
   if (!validTimer(timer)) return "غير مضبوط";
   const fmt = ms => ms % 60000 === 0
-    ? `${ms / 60000}d`
+    ? `${ms / 60000}c`
     : `${Math.round(ms / 100) / 10}s`;
 
   if (timer.mode === "fixed") return `ثابت كل ${fmt(timer.min)}`;
@@ -181,8 +193,18 @@ function nextDelay(timer) {
   return Math.min(timer.max, Math.max(timer.min, rounded));
 }
 
+function randomFooter() {
+  let value = "";
+  for (let i = 0; i < 12; i++) value += LETTERS[Math.floor(Math.random() * LETTERS.length)];
+  return "⟡ " + value + " ⟡";
+}
+
+function formatDevilMessage(message) {
+  return "𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆\n" + String(message) + "\n" + randomFooter();
+}
+
 async function post(room, message) {
-  const info = await sendMsg(room.api, message, room.tid);
+  const info = await sendMsg(room.api, formatDevilMessage(message), room.tid);
 
   if (info?.messageID && Array.isArray(room.botSentMessages)) {
     room.botSentMessages.push(info.messageID);
