@@ -489,7 +489,7 @@ function serveStatic(req, res, pathname) {
 
 function isAuthorized(req) {
   const header = String(req.headers.authorization || "");
-  const match = /^Basic\\s+([A-Za-z0-9+/=]+)$/i.exec(header);
+  const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(header);
   if (!match) return false;
   let decoded;
   try { decoded = Buffer.from(match[1], "base64").toString("utf8"); }
