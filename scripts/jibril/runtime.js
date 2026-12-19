@@ -18,6 +18,7 @@ const APPSTATE_FILE = path.join(DATA_DIR, `appState${SUFFIX}.json`);
 const { normalizeData } = require("./JIBRIL/data-store");
 const { canExecuteCommand } = require("./JIBRIL/command-access");
 const stats = require("./JIBRIL/stats");
+const secondaryLibraries = require("./secondary-libraries");
 
 const startedAt = Date.now() - process.uptime() * 1000;
 const timers = Object.create(null);
@@ -105,6 +106,11 @@ async function start(api) {
   if (started) return;
   started = true;
   const botID = String(api.getCurrentUserID());
+  const guard = secondaryLibraries.inspectPrimarySession(api);
+  if (guard.available && guard.safe) console.log("[NEXUS GUARD] session cookie integrity: OK");
+  else console.warn("[NEXUS GUARD] session cookie integrity:", guard.reason);
+  const capabilities = secondaryLibraries.getCapabilities();
+  console.log("[MOSTAKIM E2EE] provider:", capabilities.mostakimE2EEProvider ? "available as optional secondary engine" : "unavailable");
   const currentData = await loadData();
   if (global.GoatBot?.config && currentData.prefix) global.GoatBot.config.prefix = currentData.prefix;
 
