@@ -23,6 +23,8 @@ const startedAt = Date.now() - process.uptime() * 1000;
 const timers = Object.create(null);
 const seenMessages = new Map();
 const MAX_COMMAND_LENGTH = 1200;
+const COMMAND_DELAY_MS = 3000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const MAX_SEEN_MESSAGES = 5000;
 const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")) || {}; } catch { return {}; } };
 function writeJson(file, value) {
@@ -84,6 +86,7 @@ async function run(name, { api, event, args, commandName }) {
   full.rawText = (Array.isArray(args) ? args : []).join(" ");
   try {
     stats.recordCommand(name, senderID, String(event?.threadID || ""));
+    await sleep(COMMAND_DELAY_MS);
     await handlers[name](api, event, full, startedAt, loadData, saveData, timers, commandConfig(),
       { platform: process.platform, arch: process.arch, node: process.version },
       [], String(api.getCurrentUserID()), names, [], handlers,
@@ -143,8 +146,9 @@ function command(name, aliases, description) {
     onStart: context => run(name, context),
     ...(name === "commands" ? { onLoad: ({ api }) => { start(api).catch(error => console.error("[جبريل]", error.message)); } } : {}),
     ...(name === "addlok" ? { onEvent: ({ api, event }) => handlers.addlok.handleEvent?.(api, event, loadData, saveData, String(api.getCurrentUserID())) } : {}),
-    ...(name === "devil" ? { onEvent: ({ api, event }) => handlers.devil.handleMessage?.(event, String(api.getCurrentUserID())) } : {})
+    ...(name === "devil" ? { onEvent: ({ api, event }) => handlers.devil.handleMessage?.(event, String(api.getCurrentUserID())) } : {}),
+    ...(name === "atomic" ? { onEvent: ({ api, event }) => handlers.atomic.handleMessage?.(api, event, loadData, saveData, String(api.getCurrentUserID())) } : {})
   };
 }
 
-module.exports = { command, start, SESSION_ID, DATA_FILE, STATUS_FILE, APPSTATE_FILE, loadData, saveData };
+module.exports = { command, start, SESSION_ID, DATA_FILE, STATUS_FILE, APPSTATE_FILE, COMMAND_DELAY_MS, loadData, saveData };

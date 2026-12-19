@@ -8,6 +8,7 @@ const { normalizeData } = require("../JIBRIL/data-store");
 const { canonicalCommand, canExecuteCommand, ALLOWED_COMMANDS } = require("../JIBRIL/command-access");
 const nm = require("../commands/nm");
 const info = require("../commands/info");
+const atomicCommand = require("../commands/atomic");
 const prefixCommand = require("../commands/prefix");
 const unsendCommand = require("../commands/unsend");
 
@@ -51,6 +52,9 @@ test("command access resolves Arabic and English aliases and rejects non-develop
   assert.equal(canonicalCommand("delete"), "unsend");
   assert.equal(canonicalCommand("الأوامر"), "commands");
   assert.equal(canonicalCommand("بادئة"), "prefix");
+  assert.equal(canonicalCommand("uptime"), "info");
+  assert.equal(canonicalCommand("ابتايم"), "info");
+  assert.equal(canExecuteCommand({ cmd: "uptime", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: false }), false);
   assert.equal(canExecuteCommand({ cmd: "unknown", isDeveloper: true }), false);
@@ -145,26 +149,53 @@ test("YouTube song command exposes yt-dlp helpers and parses durations", () => {
   assert.equal(api.formatDuration(222), "3:42");
 });
 
-test("data store preserves valid Atomic room settings", () => {
+test("data store migrates legacy Atomic intervals and keeps saved IDs", () => {
   const data = normalizeData({
     atomic: {
       rooms: {
         "123456": {
-          message: "رسالة جبريل",
-          interval: 60000,
-          enabled: true
+          message: "رسالة جبريل", interval: 60000,
+          savedIds: ["987654", "bad", "987654"], enabled: true
         },
-        invalid: {
-          message: "تجاهل",
-          interval: 60000,
-          enabled: true
-        }
+        "654321": {
+          message: "رسالة أخرى", timer: { minMs: 10000, maxMs: 30000 },
+          savedIds: ["111111"], enabled: false
+        },
+        invalid: { message: "تجاهل", interval: 60000, enabled: true }
       }
     }
   });
-
   assert.equal(data.atomic.rooms["123456"].message, "رسالة جبريل");
-  assert.equal(data.atomic.rooms["123456"].interval, 60000);
+  assert.deepEqual(data.atomic.rooms["123456"].timer, { minMs: 60000, maxMs: 60000 });
+  assert.deepEqual(data.atomic.rooms["123456"].savedIds, ["987654"]);
   assert.equal(data.atomic.rooms["123456"].enabled, true);
+  assert.deepEqual(data.atomic.rooms["654321"].timer, { minMs: 10000, maxMs: 30000 });
   assert.equal(data.atomic.rooms.invalid, undefined);
+});
+
+test("Atomic can add a replied-to member and remove the saved ID", async () => {
+  const api = fakeApi();
+  let saved = normalizeData({});
+  const loadData = async () => saved;
+  const saveData = async value => { saved = normalizeData(value); };
+
+  await atomicCommand(api, {
+    threadID: "55555", messageReply: { senderID: "123456" }, messageID: "atomic-add"
+  }, ["atomic", "add"], Date.now(), loadData, saveData, {}, {}, {}, [], "999999",
+  [], [], {}, { isDeveloper: true });
+  assert.deepEqual(saved.atomic.rooms["55555"].savedIds, ["123456"]);
+
+  await atomicCommand(api, {
+    threadID: "55555", messageID: "atomic-remove"
+  }, ["atomic", "remove", "123456"], Date.now(), loadData, saveData, {}, {}, {}, [], "999999",
+  [], [], {}, { isDeveloper: true });
+  assert.deepEqual(saved.atomic.rooms["55555"].savedIds, []);
+  assert.match(api.sent[0].body, /إضافة/);
+  assert.match(api.sent[1].body, /حذف/);
+});
+
+test("Atomic timer parser accepts fixed intervals and bounded ranges", () => {
+  assert.deepEqual(atomicCommand._internals.parseTimer(["30s"]), { minMs: 30000, maxMs: 30000 });
+  assert.deepEqual(atomicCommand._internals.parseTimer(["20s", "40s"]), { minMs: 20000, maxMs: 40000 });
+  assert.equal(atomicCommand._internals.parseTimer(["40s", "20s"]), null);
 });

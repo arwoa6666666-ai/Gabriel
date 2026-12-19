@@ -1,30 +1,42 @@
 "use strict";
-
-const DETAILS = [
-  ["commands", "اوامر", "عرض قائمة الأوامر"],
-  ["prefix", "بادئة", "تغيير بادئة الأوامر"],
-  ["nik", "كنيات", "إدارة كنيات أعضاء المجموعة"],
-  ["nm", "اسم", "حماية اسم المجموعة"],
-  ["info", "معلومات", "عرض معلومات جبريل ومدة التشغيل والموارد"],
-  ["unsend", "delete", "حذف رسالة البوت بالرد عليها"],
-  ["song", "اغنية", "إرسال أغنية mp3 من يوتيوب"],
-  ["addlok", "addlock", "حفظ الحسابات وإضافة حساب واحد عند مغادرة عضو"],
-  ["atomic", "اتوميك", "نظام التكرار المستقل"],
-  ["devil", "ديفل", "نظام الرسائل والمؤقت دون مغادرة المجموعة"],
+const SECTIONS = [
+  { title: "〔 الإدارة والتشغيل 〕", items: [
+    ["commands", "اوامر", "عرض قائمة الأوامر"],
+    ["info", "uptime / اب تايم", "بطاقة مدة التشغيل ومعلومات الجهاز"],
+    ["prefix", "بادئة", "تغيير بادئة الأوامر"]
+  ]},
+  { title: "〔 حماية المجموعة 〕", items: [
+    ["nik", "كنيات", "إدارة كنيات أعضاء المجموعة"],
+    ["nm", "اسم", "حماية اسم المجموعة"]
+  ]},
+  { title: "〔 أدوات المطور 〕", items: [
+    ["atomic", "اتوميك", "رسالة ومؤقت وقائمة إضافة وحذف الأعضاء"],
+    ["addlok", "addlock", "إدارة الحسابات المحفوظة"],
+    ["devil", "ديفل", "نظام الرسائل والمؤقت"],
+    ["unsend", "delete", "حذف رسالة البوت بالرد عليها"],
+    ["song", "اغنية", "البحث عن أغنية وإرسالها"]
+  ]}
 ];
-
 module.exports = async (api, event, args, startTime, loadData, saveData, timers, config, host, sent, botID, builtins, customs, commands, access = {}) => {
   if (access.isDeveloper !== true) return;
-  const threadID = String(event?.threadID || "");
-  if (!threadID) return;
-  const data = await loadData();
-  const prefix = String(data?.prefix || "/");
-  const lines = ["╭━━〔 🕊️ أوامر جبريل 〕━━╮", ""];
-  for (const [name, alias, description] of DETAILS) {
-    if (name !== "commands" && typeof commands?.[name] !== "function") continue;
-    lines.push(`• ${prefix}${name}  (${prefix}${alias})`, `  ${description}`);
+  const tid = String(event?.threadID || "");
+  if (!tid) return;
+  const prefix = String((await loadData())?.prefix || "/");
+  const lines = [
+    "╭━━━━━━━━━━━━━━━━━━━━━━━━━━╮", "       ✦  J I B R I L  ✦",
+    "          مركز الأوامر", "╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯", ""
+  ];
+  for (const section of SECTIONS) {
+    const entries = section.items.filter(([name]) => name === "commands" || typeof commands?.[name] === "function");
+    if (!entries.length) continue;
+    lines.push(section.title, "────────────────────────");
+    for (const [name, alias, description] of entries) {
+      lines.push("✧ " + prefix + name + "  •  " + prefix + alias, "   " + description);
+    }
+    lines.push("");
   }
-  lines.push("", `ℹ️ البادئة الحالية: ${prefix}`, "🔒 جميع الأوامر للمطور المسجل فقط.");
-  return api.sendMessage(lines.join("\n"), threadID, (err) => { if (err) console.error("[جبريل COMMANDS]", err.message || err); }, event?.messageID);
+  lines.push("━━━━━━━━━━━━━━━━━━━━━━━━━━", "البادئة الحالية: " + prefix, "🔒 الوصول للمطورين المصرّح لهم فقط.");
+  return api.sendMessage(lines.join("\n"), tid,
+    error => { if (error) console.error("[جبريل COMMANDS]", error.message || error); }, event?.messageID);
 };
 module.exports.aliases = ["help", "اوامر", "الأوامر", "الاوامر", "مساعدة"];

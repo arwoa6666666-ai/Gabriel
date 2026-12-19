@@ -1,1 +1,1 @@
-module.exports = require("../jibril/runtime").command("atomic", ["اتوميك"], "نظام التكرار المستقل");
+module.exports = require("../jibril/runtime").command("atomic", ["اتوميك", "اتومك"], "نظام التكرار المستقل وإدارة الأعضاء المحفوظين");

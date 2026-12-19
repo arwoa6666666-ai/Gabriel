@@ -7,11 +7,11 @@ const COMMAND_ALIASES = new Map([
   ["prefix", "prefix"], ["بادئة", "prefix"], ["بادئه", "prefix"],
   ["nik", "nik"], ["كنيات", "nik"],
   ["nm", "nm"], ["اسم", "nm"],
-  ["info", "info"], ["معلومات", "info"], ["معلوماتي", "info"],
+  ["info", "info"], ["uptime", "info"], ["ابتايم", "info"], ["أبتايم", "info"], ["معلومات", "info"], ["معلوماتي", "info"],
   ["unsend", "unsend"], ["delete", "unsend"], ["حذف", "unsend"],
   ["song", "song"], ["اغنية", "song"], ["أغنية", "song"], ["اغنيه", "song"],
   ["addlok", "addlok"], ["addlock", "addlok"], ["اضافة", "addlok"], ["إضافة", "addlok"],
-  ["atomic", "atomic"], ["اتوميك", "atomic"],
+  ["atomic", "atomic"], ["اتوميك", "atomic"], ["اتومك", "atomic"],
   ["devil", "devil"], ["ديفل", "devil"]
 ]);
 
