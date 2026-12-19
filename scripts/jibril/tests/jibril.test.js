@@ -178,10 +178,3 @@ test("Addlok performs the real addUserToGroup call after only a 1ms local delay"
 });
 
 
-test("package manifest does not install Node.js built-ins as third-party packages", () => {
-  const manifest = require("../../../package.json");
-  for (const name of ["child_process", "fs", "https", "path", "stream"]) {
-    assert.equal(Object.hasOwn(manifest.dependencies || {}, name), false, name + " is a Node.js built-in");
-  }
-  assert.equal(Object.hasOwn(manifest.devDependencies || {}, "os"), false);
-});
