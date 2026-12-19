@@ -21,6 +21,16 @@ test("Atomic is fully removed from the JIBRIL runtime registry", () => {
   assert.doesNotMatch(dataStore, /cleanAtomic|atomic:/i);
 });
 
+test("Devil parses the requested seconds, minutes, ranges and random shorthand", () => {
+  const devilCommand = require("../commands/devil");
+  const parse = devilCommand._internals.parseTimer;
+  assert.deepEqual(parse(["18s"]), { mode: "fixed", min: 18000, max: 18000 });
+  assert.deepEqual(parse(["17c"]), { mode: "fixed", min: 1020000, max: 1020000 });
+  assert.deepEqual(parse(["47s-67s"]), { mode: "range", min: 47000, max: 67000 });
+  assert.deepEqual(parse(["67c-88c"]), { mode: "range", min: 4020000, max: 5280000 });
+  assert.deepEqual(parse(["1c"]), { mode: "window", min: 12000, max: 60000 });
+});
+
 test("Devil retains its original timer and idle configuration", () => {
   assert.match(devil, /minDelayMs:\s*1000/);
   assert.match(devil, /windowMinMs:\s*12\s*\*\s*1000/);
