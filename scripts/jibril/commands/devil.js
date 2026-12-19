@@ -1,5 +1,7 @@
 "use strict";
 
+const commandCard = require("../command-card");
+
 const rooms = new Map();
 
 const tuning = {
@@ -413,21 +415,27 @@ module.exports = async (
   const key = norm(rest[0]);
 
   if (!rest.length && !event?.messageReply?.body) {
-    return reply(
-      "😈 Devil — تكرار رسائل ذكي\n\n" +
-      `• ${prefix}devil <الرسالة> — حفظ الرسالة\n` +
-      `• ${prefix}devil مؤقت — يطلب الفاصل ثم يحفظه\n` +
-      `• ${prefix}devil room — تشغيل في المجموعة\n` +
-      `• ${prefix}devil off — إيقاف هنا\n` +
-      `• ${prefix}devil off all — إيقاف الكل\n` +
-      `• ${prefix}devil info — المعلومات\n` +
-      `• ${prefix}devil تحديث — مسح الإعدادات\n\n` +
-      "18s: ثابت كل 18 ثانية\n" +
-      "17c: ثابت كل 17 دقيقة\n" +
-      "47s-67s أو 67c-88c: عشوائي بين الحدين\n" +
-      "1c: عشوائي من 12 إلى 60 ثانية\n\n" +
-      "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف 16 دقيقة، وبعدها يخرج إن لم يعد النشاط."
-    );
+    return reply(commandCard({
+      title: "DEVIL SYSTEM",
+      description: "نظام رسائل ذكي مع مؤقت عام للغرف المفعّلة.",
+      usage: [
+        `${prefix}devil <الرسالة> — حفظ الرسالة`,
+        `${prefix}devil مؤقت — ضبط المؤقت العام`,
+        `${prefix}devil room — تشغيل DEVIL في المجموعة الحالية`,
+        `${prefix}devil off — إيقاف المجموعة الحالية`,
+        `${prefix}devil off all — إيقاف جميع المجموعات`,
+        `${prefix}devil info — عرض الإعدادات`,
+        `${prefix}devil تحديث — مسح إعدادات الرسائل`
+      ],
+      notes: [
+        "18s = 18 ثانية ثابتة، و17c = 17 دقيقة ثابتة.",
+        "47s-67s أو 67c-88c = اختيار عشوائي بين الحدين.",
+        "1c = المؤقت العشوائي الافتراضي من 12 إلى 60 ثانية.",
+        "يُحفظ المؤقت لجميع الغرف، لكن كل مجموعة تحتاج إلى تفعيل مستقل بأمر room.",
+        "يتغيّر المؤقت تلقائيًا كل 6 ساعات إذا لم يحدّثه المطوّر.",
+        "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف 16 دقيقة، وبعدها يخرج إن استمر الخمول."
+      ]
+    }));
   }
 
   if (["مؤقت", "موقت", "timer"].includes(key)) {
