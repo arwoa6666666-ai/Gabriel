@@ -415,7 +415,7 @@ module.exports = async (
     return reply(
       "🔄 تم مسح الرسالة والمؤقت.\n" +
       `1) ${prefix}devil <النص>\n` +
-      `2) ${prefix}devil مؤقت 30s\n` +
+      `2) ${prefix}devil مؤقت 60s\n` +
       "المجموعات النشطة ستنتظر الإعدادات الجديدة."
     );
   }
