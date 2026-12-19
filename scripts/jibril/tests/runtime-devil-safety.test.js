@@ -1,0 +1,33 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "../../..");
+const runtime = fs.readFileSync(path.join(root, "scripts/jibril/runtime.js"), "utf8");
+const devil = fs.readFileSync(path.join(root, "scripts/jibril/commands/devil.js"), "utf8");
+
+test("Atomic is fully removed from the JIBRIL runtime registry", () => {
+  assert.doesNotMatch(runtime, /\batomic\b/i);
+  assert.equal(fs.existsSync(path.join(root, "scripts/cmds/atomic.js")), false);
+  assert.equal(fs.existsSync(path.join(root, "scripts/jibril/commands/atomic.js")), false);
+});
+
+test("Devil enforces a conservative minimum interval", () => {
+  assert.match(devil, /minDelayMs:\s*60000/);
+  assert.match(devil, /windowMinMs:\s*60\s*\*\s*1000/);
+  assert.match(devil, /min\s*>=\s*tuning\.minDelayMs/);
+});
+
+test("Devil does not burst-send on idle or leave Messenger groups automatically", () => {
+  assert.doesNotMatch(devil, /burstCount|burstGapMs/);
+  assert.doesNotMatch(devil, /removeUserFromGroup/);
+  assert.match(devil, /توقف الإرسال بعد فترة الصمت/);
+});
+
+test("Devil stops its room after a failed send instead of retrying indefinitely", () => {
+  assert.match(devil, /if\s*\(!sent\)\s*\{/);
+  assert.match(devil, /تم إيقاف الإرسال بعد فشل الطلب/);
+});
