@@ -287,7 +287,8 @@ function getSessionConfig(id) {
   return {
     botName: "جبريل",
     developerName: "جبريل",
-    developerIds: [...new Set(ids.map(String).filter(value => /^[0-9]{5,25}$/.test(value)))]
+    developerIds: [...new Set(ids.map(String).filter(value => /^[0-9]{5,25}$/.test(value)))],
+    nicknameEnabled: readJson(sessionPaths(id).data, {}).devil?.nicknameEnabled === true
   };
 }
 
@@ -310,6 +311,13 @@ function saveSessionConfig(id, body) {
   });
   config.SESSIONS[id] = current;
   writeJsonAtomic(configFile, config);
+  if (typeof body.nicknameEnabled === "boolean") {
+    const dataFile = sessionPaths(id).data;
+    const data = readJson(dataFile, {});
+    data.devil = data.devil && typeof data.devil === "object" ? data.devil : {};
+    data.devil.nicknameEnabled = body.nicknameEnabled;
+    writeJsonAtomic(dataFile, data);
+  }
   return getSessionConfig(id);
 }
 
