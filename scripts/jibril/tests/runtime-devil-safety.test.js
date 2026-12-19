@@ -32,7 +32,7 @@ test("Devil parses the requested seconds, minutes, ranges and random shorthand",
   assert.deepEqual(parse(["67c-88c"]), { mode: "range", min: 4020000, max: 5280000 });
   assert.deepEqual(parse(["1c"]), { mode: "window", min: 12000, max: 60000 });
   const branded = devilCommand._internals.formatDevilMessage("hello");
-  assert.match(branded, /^𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆\\nhello\\n⟡ [A-Za-z]{12} ⟡$/);
+  assert.match(branded, /^𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆\nhello\n⟡ [A-Za-z]{12} ⟡$/);
 });
 
 test("Devil retains its original timer and idle configuration", () => {
