@@ -406,7 +406,9 @@ module.exports = async (
   if (["مؤقت", "موقت", "timer"].includes(key)) {
     const tokens = rest.slice(1);
     if (!tokens.length) {
-      return reply(`⏱ المؤقت الحالي: ${describeTimer(d.timer)}`);
+      d.timerPrompt = { developerId: String(event?.senderID || event?.userID || ""), requestedAt: Date.now() };
+      await saveData(data);
+      return reply("⏱ اكتب الفاصل الآن وسأحفظه مباشرة. أمثلة: 18s | 17c | 47s-67s | 67c-88c | 1c");
     }
 
     const timer = parseTimer(tokens);
@@ -418,6 +420,8 @@ module.exports = async (
     }
 
     d.timer = timer;
+    d.timerChangedAt = Date.now();
+    delete d.timerPrompt;
     await saveData(data);
     return reply(`✅ تم حفظ المؤقت: ${describeTimer(timer)}`);
   }
