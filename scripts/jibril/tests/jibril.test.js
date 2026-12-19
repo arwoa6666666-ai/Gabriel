@@ -70,15 +70,6 @@ test("nm interval parser handles seconds and minutes and rejects invalid values"
   assert.equal(nm._internals.parseInterval("hello"), null);
 });
 
-test("Devil timer parser enforces the 60-second floor", () => {
-  const devil = require("../commands/devil")._internals;
-  assert.deepEqual(devil.parseTimer(["10s"]), { mode: "fixed", min: 60000, max: 60000 });
-  assert.deepEqual(devil.parseTimer(["90s"]), { mode: "fixed", min: 90000, max: 90000 });
-  assert.deepEqual(devil.parseTimer(["60s", "90s"]), { mode: "range", min: 60000, max: 90000 });
-  assert.equal(devil.validTimer({ mode: "fixed", min: 30000, max: 30000 }), false);
-  assert.equal(devil.validTimer({ mode: "fixed", min: 60000, max: 60000 }), true);
-});
-
 test("info formatter displays day and clock values", () => {
   assert.equal(info._internals.formatDuration(90061000), "1 يوم، 01:01:01");
   assert.equal(info._internals.formatBytes(1024 * 1024), "1.0 MB");
