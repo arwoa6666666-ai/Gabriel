@@ -1,7 +1,7 @@
 {
   "name": "jibril-goat-messenger",
   "version": "1.0.0",
-  "description": "Arabic developer-only Messenger bot with a password-free angelic control panel and isolated sessions.",
+  "description": "Arabic developer-only Messenger bot with a password-protected control panel and isolated sessions.",
   "main": "index.js",
   "engines": {
     "node": ">=24.0.0",
