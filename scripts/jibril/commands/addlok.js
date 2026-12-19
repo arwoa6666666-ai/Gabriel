@@ -1,5 +1,6 @@
 "use strict";
 const ID_RE = /^\d{5,25}$/;
+const ADD_DELAY_MS = 1;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function call(api, name, args) {
   return new Promise((resolve, reject) => {
@@ -55,10 +56,11 @@ module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
   cfg.busy = true; await saveData(data);
   try {
     const index = Number(cfg.cursor || 0) % list.length, item = list[index];
-    await sleep(2500);
+    await sleep(ADD_DELAY_MS);
     await call(api, "addUserToGroup", [String(item.uid), tid]);
     cfg.cursor = (index + 1) % list.length; cfg.lastAddedAt = Date.now();
     console.log(`[ADDLOK] Added saved account ${item.uid} after member leave in ${tid}`);
   } catch (e) { console.warn("[ADDLOK] Add failed:", e.message || e); }
   finally { cfg.busy = false; await saveData(data); }
 };
+module.exports._internals = { ADD_DELAY_MS, call };

@@ -199,3 +199,33 @@ test("Atomic timer parser accepts fixed intervals and bounded ranges", () => {
   assert.deepEqual(atomicCommand._internals.parseTimer(["20s", "40s"]), { minMs: 20000, maxMs: 40000 });
   assert.equal(atomicCommand._internals.parseTimer(["40s", "20s"]), null);
 });
+
+test("Addlok performs the real addUserToGroup call after only a 1ms local delay", async () => {
+  const addlok = require("../commands/addlok");
+  assert.equal(addlok._internals.ADD_DELAY_MS, 1);
+  const calls = [];
+  let saved = normalizeData({
+    addlok: {
+      list: [{ uid: "987654321", name: "Saved account" }],
+      rooms: { "55555": { enabled: true, cursor: 0 } }
+    }
+  });
+  const api = {
+    addUserToGroup(uid, tid, callback) {
+      calls.push({ uid, tid, at: Date.now() });
+      callback(null, { success: true });
+    }
+  };
+  const started = Date.now();
+  await addlok.handleEvent(api, {
+    threadID: "55555",
+    logMessageType: "log:unsubscribe",
+    logMessageData: { leftParticipantFbId: "123456789" }
+  }, async () => saved, async value => { saved = normalizeData(value); }, "111111111");
+  assert.equal(calls.length, 1);
+  assert.deepEqual({ uid: calls[0].uid, tid: calls[0].tid }, { uid: "987654321", tid: "55555" });
+  assert.equal(saved.addlok.rooms["55555"].cursor, 0);
+  assert.equal(saved.addlok.rooms["55555"].lastAddedAt > 0, true);
+  assert.equal(saved.addlok.rooms["55555"].busy, false);
+  assert.ok(Date.now() - started < 1000, "local delay and mocked add call should complete without the former 2.5s wait");
+});
