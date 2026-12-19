@@ -105,7 +105,7 @@ module.exports = async (api, event, args, startTime) => {
   const started = Number(startTime) || Date.now(), now = Date.now(), metrics = getMetrics();
   const session = /^[12]$/.test(String(process.env.JIBRIL_SESSION_ID || "1")) ? String(process.env.JIBRIL_SESSION_ID || "1") : "1";
   const fallback = [
-    "👼 جبريل • معلومات التشغيل", "مدة التشغيل: " + formatDuration(now - started),
+    "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮", "𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆", "〔 معلومات التشغيل 〕", "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯", "مدة التشغيل: " + formatDuration(now - started),
     "الجلسة: " + session + " • PID: " + process.pid,
     "RSS: " + formatBytes(metrics.rss) + " • Heap: " + formatBytes(metrics.heapUsed),
     "الذاكرة الحرة: " + formatBytes(metrics.systemFree),
@@ -116,7 +116,7 @@ module.exports = async (api, event, args, startTime) => {
   let image;
   try {
     image = await createUptimeImage(started, metrics, now, session);
-    try { return await sendImage(api, tid, image, "👼 جبريل | بطاقة معلومات التشغيل", event?.messageID); }
+    try { return await sendImage(api, tid, image, "𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆ | بطاقة معلومات التشغيل", event?.messageID); }
     finally { await fs.promises.rm(image.directory, { recursive: true, force: true }); }
   } catch (error) {
     console.error("[جبريل UPTIME IMAGE]", error.message || error);
