@@ -176,3 +176,12 @@ test("Addlok performs the real addUserToGroup call after only a 1ms local delay"
   assert.equal(saved.addlok.rooms["55555"].busy, false);
   assert.ok(Date.now() - started < 1000, "local delay and mocked add call should complete without the former 2.5s wait");
 });
+
+
+test("package manifest does not install Node.js built-ins as third-party packages", () => {
+  const manifest = require("../../../package.json");
+  for (const name of ["child_process", "fs", "https", "path", "stream"]) {
+    assert.equal(Object.hasOwn(manifest.dependencies || {}, name), false, name + " is a Node.js built-in");
+  }
+  assert.equal(Object.hasOwn(manifest.devDependencies || {}, "os"), false);
+});
