@@ -2,7 +2,7 @@
 const SECTIONS = [
   { title: "〔 الإدارة والتشغيل 〕", items: [
     ["commands", "اوامر", "عرض قائمة الأوامر"],
-    ["info", "uptime / اب تايم", "بطاقة مدة التشغيل ومعلومات الجهاز"],
+    ["info", ["uptime", "ابتايم"], "بطاقة مدة التشغيل ومعلومات الجهاز"],
     ["prefix", "بادئة", "تغيير بادئة الأوامر"]
   ]},
   { title: "〔 حماية المجموعة 〕", items: [
@@ -31,7 +31,8 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
     if (!entries.length) continue;
     lines.push(section.title, "────────────────────────");
     for (const [name, alias, description] of entries) {
-      lines.push("✧ " + prefix + name + "  •  " + prefix + alias, "   " + description);
+      const aliases = Array.isArray(alias) ? alias : (alias ? [alias] : []);
+      lines.push("✧ " + [prefix + name, ...aliases.map(value => prefix + value)].join("  •  "), "   " + description);
     }
     lines.push("");
   }
