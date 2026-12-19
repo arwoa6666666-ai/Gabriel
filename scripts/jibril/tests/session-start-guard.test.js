@@ -12,8 +12,8 @@ test("restart cooldown is checked before a running session can be stopped", () =
 });
 
 test("inter-session delay remains enforced independently of per-session cooldown", () => {
-  const starts = new Map([["1", 1_000_000], ["2", 1_050_000]]);
-  const blocked = startCooldownError("1", 1_400_000, starts, 300_000, 90_000);
+  const starts = new Map([["1", 1_000_000], ["2", 1_350_000]]);
+  const blocked = startCooldownError("1", 1_400_000, starts, 60_000, 90_000);
   assert.match(blocked, /انتظر 40 ثانية/);
 });
 
