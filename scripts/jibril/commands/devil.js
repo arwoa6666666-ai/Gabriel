@@ -596,6 +596,7 @@ module.exports._internals = {
   parseTimer,
   nextDelay,
   describeTimer,
+  formatDevilMessage,
   rooms
 };
 module.exports._parseInterval = token => {
