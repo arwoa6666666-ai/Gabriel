@@ -123,7 +123,7 @@ async function start(api) {
   saveCookies();
   setInterval(beat, 10000).unref();
   setInterval(saveCookies, 10 * 60 * 1000).unref();
-  for (const name of ["nik", "nm"]) {
+  for (const name of ["nik", "nm", "devil"]) {
     try {
       await handlers[name].resumeAll?.({
         api,
