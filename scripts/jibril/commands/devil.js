@@ -221,6 +221,7 @@ function stopRoom(tid) {
   room.stopped = true;
   clearTimeout(room.timer);
   clearTimeout(room.watch);
+  clearInterval(room.nicknameTimer);
   rooms.delete(key);
   return true;
 }
@@ -290,6 +291,21 @@ async function leaveRoom(room) {
   }
 }
 
+async function restoreNickname(room) {
+  if (room.stopped || room.nicknameBusy) return;
+  room.nicknameBusy = true;
+  try {
+    const cfg = await getCfg(room.ctx);
+    if (cfg.nicknameEnabled === true) {
+      await callApi(room.api, "changeNickname", ["｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪", room.tid, String(room.ctx.BOT_ID)]);
+    }
+  } catch (error) {
+    console.error("[DEVIL NICKNAME] " + room.tid + ": " + errText(error));
+  } finally {
+    room.nicknameBusy = false;
+  }
+}
+
 function startRoom(ctx, tid) {
   tid = String(tid);
   stopRoom(tid);
@@ -303,6 +319,8 @@ function startRoom(ctx, tid) {
     sending: false,
     timer: null,
     watch: null,
+    nicknameTimer: null,
+    nicknameBusy: false,
     lastHuman: Date.now(),
     pausedAt: 0,
     botSentMessages: ctx.botSentMessages || []
@@ -339,6 +357,9 @@ function startRoom(ctx, tid) {
   };
 
   sendLoop(room);
+  restoreNickname(room);
+  room.nicknameTimer = setInterval(() => restoreNickname(room), 16000);
+  room.nicknameTimer.unref?.();
   room.watch = setTimeout(tick, tuning.pollMs);
   return room;
 }
