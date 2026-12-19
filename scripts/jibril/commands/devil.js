@@ -106,7 +106,7 @@ async function persistRoom(ctx, tid, enabled) {
 }
 
 function parseDur(token) {
-  const match = /^(\d+(?:\.\d+)?)([sdm])$/i.exec(String(token).trim());
+  const match = /^(\d+(?:\.\d+)?)([scdm])$/i.exec(String(token).trim());
   if (!match) return null;
 
   const unit = match[2].toLowerCase();
