@@ -58,38 +58,6 @@ function cleanAddlokList(value) {
   return result;
 }
 
-function cleanAtomic(value) {
-  const source = objectOrEmpty(objectOrEmpty(value).rooms);
-  const rooms = Object.create(null);
-  for (const [tid, item] of Object.entries(source).slice(-500)) {
-    if (!ID_RE.test(String(tid)) || !item || typeof item !== "object" || Array.isArray(item)) continue;
-    const message = String(item.message || "").trim().slice(0, 2000);
-    const storedTimer = objectOrEmpty(item.timer);
-    let minMs = Number(storedTimer.minMs);
-    let maxMs = Number(storedTimer.maxMs);
-    if (!Number.isFinite(minMs) || !Number.isFinite(maxMs) ||
-        minMs < 1000 || maxMs < minMs || maxMs > 86400000) {
-      const legacyInterval = Number(item.interval);
-      if (Number.isFinite(legacyInterval) && legacyInterval >= 1000 && legacyInterval <= 86400000) {
-        minMs = Math.floor(legacyInterval);
-        maxMs = Math.floor(legacyInterval);
-      } else {
-        minMs = NaN;
-        maxMs = NaN;
-      }
-    }
-    const timer = Number.isFinite(minMs) && Number.isFinite(maxMs)
-      ? { minMs: Math.floor(minMs), maxMs: Math.floor(maxMs) } : null;
-    rooms[tid] = {
-      message,
-      timer,
-      savedIds: cleanIdList(item.savedIds).slice(0, 50),
-      enabled: item.enabled === true
-    };
-  }
-  return { rooms };
-}
-
 function normalizeData(value) {
   const data = objectOrEmpty(value);
   const prefix = typeof data.prefix === "string" && data.prefix.length > 0 && data.prefix.length <= 5 && !/\s/.test(data.prefix) ? data.prefix : "/";
@@ -101,7 +69,6 @@ function normalizeData(value) {
       ...objectOrEmpty(data.devil),
       rooms: cleanMap(objectOrEmpty(data.devil).rooms)
     },
-    atomic: cleanAtomic(data.atomic),
     devilpv: objectOrEmpty(data.devilpv),
     nikOriginal: cleanMap(data.nikOriginal),
     nikActive: cleanMap(data.nikActive),
@@ -113,4 +80,4 @@ function normalizeData(value) {
     }
   };
 }
-module.exports = { normalizeData, cleanNmGuard, cleanAtomic };
+module.exports = { normalizeData, cleanNmGuard };
