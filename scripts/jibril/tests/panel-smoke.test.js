@@ -92,6 +92,7 @@ test("password-protected angelic panel and isolated two-session APIs work", asyn
     assert.equal(status.sessions[1].appStateExists, true);
 
     assert.equal(status.system.protectionLayers.some(layer => layer.id === "panel-password" && layer.enabled === true), true);
+    assert.equal(status.system.protectionLayers.find(layer => layer.id === "command-cooldown")?.name, "تأخير ثابت 3 ثوانٍ قبل تنفيذ الأوامر");
     assert.equal(status.panel.accessMode, "basic-auth");
 
     const blockedOrigin = await fetch(`${baseUrl}/api/sessions/2/config`, {
