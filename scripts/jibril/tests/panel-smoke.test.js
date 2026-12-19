@@ -82,7 +82,7 @@ test("celestial panel requires a private access token for every API route", asyn
     assert.equal(scriptResponse.status, 200);
     const script = await scriptResponse.text();
     assert.match(script, /refreshStatus|renderSessions/);
-    assert.match(script, /jibrilAccessToken|PANEL_ACCESS_TOKEN/);
+    assert.match(script, /jibrilAccessToken|Bearer/);
     assert.doesNotMatch(script, /loginForm|showLogin|logoutBtn/);
 
     const unauthorizedStatus = await fetch(`${baseUrl}/api/status`);
