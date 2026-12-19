@@ -13,6 +13,7 @@ const help = fs.readFileSync(path.join(root, "scripts/jibril/commands/commands.j
 const dataStore = fs.readFileSync(path.join(root, "scripts/jibril/JIBRIL/data-store.js"), "utf8");
 const panel = fs.readFileSync(path.join(root, "panel.js"), "utf8");
 const panelUi = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
+const secondary = require("../secondary-libraries");
 
 test("Atomic is fully removed from the JIBRIL runtime registry", () => {
   assert.doesNotMatch(runtime, /\batomic\b/i);
@@ -33,6 +34,13 @@ test("Devil parses the requested seconds, minutes, ranges and random shorthand",
   assert.deepEqual(parse(["1c"]), { mode: "window", min: 12000, max: 60000 });
   const branded = devilCommand._internals.formatDevilMessage("hello");
   assert.match(branded, /^𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆\nhello\n⟡ [A-Za-z]{12} ⟡$/);
+});
+
+test("Secondary FCA libraries expose Nexus session guard and Mostakim E2EE provider", () => {
+  const capabilities = secondary.getCapabilities();
+  assert.equal(capabilities.nexusGuard, true);
+  assert.equal(capabilities.mostakimE2EEProvider, true);
+  assert.equal(capabilities.secondaryLoginStarted, false);
 });
 
 test("Devil retains its original timer and idle configuration", () => {
