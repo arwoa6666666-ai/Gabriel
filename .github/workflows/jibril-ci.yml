@@ -28,3 +28,9 @@ jobs:
         run: npm ci
       - name: Run tests and static verification
         run: npm test
+      - name: Summarize production dependency audit
+        if: always()
+        shell: bash
+        run: |
+          npm audit --omit=dev --json > /tmp/jibril-audit.json || true
+          node -e 'const a=require("/tmp/jibril-audit.json"); const v=a.metadata?.vulnerabilities||{}; console.log("Production npm audit:", JSON.stringify(v)); for (const [name,item] of Object.entries(a.vulnerabilities||{})) if (["high","critical"].includes(item.severity)) console.log(JSON.stringify({name,severity:item.severity,isDirect:item.isDirect,fixAvailable:item.fixAvailable,via:item.via.map(x=>typeof x==="string"?x:x.title)}));'
