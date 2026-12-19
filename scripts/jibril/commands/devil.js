@@ -1,6 +1,7 @@
 "use strict";
 
 const rooms = new Map();
+const pendingTimers = new Map();
 
 const tuning = {
   pollMs: 3000,
@@ -13,7 +14,7 @@ const tuning = {
   windowMinMs: 12 * 1000
 };
 
-const UNIT_MS = { s: 1000, d: 60000, m: 60000 };
+const UNIT_MS = { s: 1000, c: 60000, d: 60000, m: 60000 };
 const CALL_TIMEOUT = 30000;
 
 const norm = s => String(s || "").trim().toLowerCase()
@@ -166,7 +167,7 @@ function validTimer(timer) {
 function describeTimer(timer) {
   if (!validTimer(timer)) return "غير مضبوط";
   const fmt = ms => ms % 60000 === 0
-    ? `${ms / 60000}d`
+    ? `${ms / 60000}c`
     : `${Math.round(ms / 100) / 10}s`;
 
   if (timer.mode === "fixed") return `ثابت كل ${fmt(timer.min)}`;
@@ -384,14 +385,27 @@ module.exports = async (
   if (["مؤقت", "موقت", "timer"].includes(key)) {
     const tokens = rest.slice(1);
     if (!tokens.length) {
-      return reply(`⏱ المؤقت الحالي: ${describeTimer(d.timer)}`);
+      const prompt = await reply(
+        "⏱ أرسل المؤقت بالرد على هذه الرسالة.\\n" +
+        "الثواني: 4s أو 4s-7s\\n" +
+        "الدقائق: 4c أو 4c-7c"
+      );
+      if (prompt?.messageID) {
+        pendingTimers.set(tid, {
+          messageID: String(prompt.messageID),
+          senderID: String(event?.senderID || event?.userID || ""),
+          loadData, saveData,
+          expiresAt: Date.now() + 5 * 60 * 1000
+        });
+      }
+      return prompt;
     }
 
     const timer = parseTimer(tokens);
     if (!timer) {
       return reply(
         "⚠️ صيغة غير صحيحة.\n" +
-        "أمثلة: 56s | 1d | 25s 48s | 25s-48s | ثابت 1d"
+        "أمثلة: 56s | 4c | 4s-7s | 4c-7c | ثابت 4c"
       );
     }
 
@@ -498,9 +512,29 @@ module.exports = async (
   return reply(`✅ تم حفظ الرسالة:\n${message}`);
 };
 
-module.exports.handleMessage = (event, botID) => {
+module.exports.handleMessage = async (event, botID, runtime = {}) => {
   const tid = String(event?.threadID || "");
   const room = rooms.get(tid);
+
+  const pending = pendingTimers.get(tid);
+  if (pending && pending.expiresAt > Date.now() &&
+      runtime.isDeveloper === true &&
+      String(event?.senderID || event?.userID || "") === pending.senderID &&
+      String(event?.messageReply?.messageID || "") === pending.messageID) {
+    pendingTimers.delete(tid);
+    const timer = parseTimer([String(event?.body || "").trim()]);
+    if (!timer) {
+      await sendMsg(runtime.api, "⚠️ صيغة غير صحيحة. أرسل مثل 4s-7s للثواني أو 4c-7c للدقائق، بالرد على رسالة الطلب.", tid);
+    } else {
+      const data = (await pending.loadData()) || {};
+      data.devil ||= {};
+      data.devil.timer = timer;
+      await pending.saveData(data);
+      await sendMsg(runtime.api, `✅ تم حفظ المؤقت: ${describeTimer(timer)}`, tid);
+    }
+  } else if (pending && (pending.expiresAt <= Date.now() || String(event?.senderID || event?.userID || "") !== pending.senderID)) {
+    if (pending.expiresAt <= Date.now()) pendingTimers.delete(tid);
+  }
 
   if (
     !room ||
