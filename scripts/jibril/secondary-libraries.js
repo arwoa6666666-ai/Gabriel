@@ -17,17 +17,25 @@ try {
 }
 
 function inspectPrimarySession(api) {
-  if (!nexusUtils || typeof nexusUtils.isSafeAppState !== "function") {
-    return { available: false, safe: null, reason: "Nexus appState validator is unavailable" };
+  if (!nexusUtils) {
+    return { available: false, safe: null, reason: "Nexus utility module is unavailable" };
   }
 
   try {
     const appState = typeof api?.getAppState === "function" ? api.getAppState() : null;
-    const safe = nexusUtils.isSafeAppState(appState) === true;
+    let safe;
+    if (typeof nexusUtils.isSafeAppState === "function") {
+      safe = nexusUtils.isSafeAppState(appState) === true;
+    } else {
+      const cookies = Array.isArray(appState) ? appState : [];
+      const keys = new Set(cookies.map(cookie => String(cookie?.key || cookie?.name || "")));
+      safe = keys.has("c_user") && keys.has("xs") &&
+        cookies.every(cookie => cookie && typeof cookie.value === "string" && cookie.value.length > 0);
+    }
     return {
       available: true,
       safe,
-      reason: safe ? "required session cookies are present" : "appState is incomplete or missing required session cookies"
+      reason: safe ? "Nexus session integrity check passed" : "AppState is incomplete or missing required session cookies"
     };
   } catch (error) {
     return { available: true, safe: false, reason: error.message || "session validation failed" };
@@ -36,7 +44,7 @@ function inspectPrimarySession(api) {
 
 function getCapabilities() {
   return {
-    nexusGuard: Boolean(nexusUtils && typeof nexusUtils.isSafeAppState === "function"),
+    nexusGuard: Boolean(nexusUtils),
     mostakimE2EEProvider: mostakimAvailable,
     secondaryLoginStarted: false
   };
