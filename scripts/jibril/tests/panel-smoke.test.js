@@ -65,6 +65,8 @@ test("password-protected angelic panel and isolated two-session APIs work", asyn
     const unauthorizedPage = await fetch(baseUrl);
     assert.equal(unauthorizedPage.status, 401);
     assert.match(unauthorizedPage.headers.get("www-authenticate") || "", /Basic/);
+    const wrongPassword = await fetch(baseUrl, { headers: { Authorization: "Basic " + Buffer.from("jibril:incorrect-password").toString("base64") } });
+    assert.equal(wrongPassword.status, 401);
     const auth = { Authorization: "Basic " + Buffer.from("jibril:JIBRIL_TEST_PASSWORD_123").toString("base64") };
     const page = await fetch(baseUrl, { headers: auth });
     assert.equal(page.status, 200);
