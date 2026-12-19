@@ -1,5 +1,7 @@
 "use strict";
 
+const commandCard = require("../command-card");
+
 const { readThread } = require("../JIBRIL/group-info");
 
 // Nm — حماية اسم المجموعة. مستقل عن Devil و Devilpv و Nik.
@@ -178,15 +180,20 @@ module.exports = async (
 
   if (!rest.length) {
     const saved = await getSaved(loadData, threadID);
-    return reply(
-      "🛡️ Nm — حماية اسم القروب\n\n" +
-      `• ${prefix}nm [الفاصل] [الاسم] — تفعيل الحماية\n` +
-      `• ${prefix}nm [الفاصل] — حماية الاسم الحالي\n` +
-      `• ${prefix}nm حالة — حالة الحماية\n` +
-      `• ${prefix}nm off — إيقاف الحماية\n\n` +
-      "⏱ الفاصل: 30s أو 5d أو 2m (الافتراضي 30s).\n" +
-      (saved ? `الحماية المحفوظة: [${saved.title}] كل ${fmtMs(saved.intervalMs)}` : "لا توجد حماية محفوظة هنا.")
-    );
+    return reply(commandCard({
+      title: "NM SYSTEM",
+      description: "حماية اسم المجموعة وإعادته تلقائيًا عند تغييره.",
+      usage: [
+        `${prefix}nm [الفاصل] [الاسم] — تفعيل الحماية باسم تختاره`,
+        `${prefix}nm [الفاصل] — حماية الاسم الحالي`,
+        `${prefix}nm حالة — عرض حالة الحماية`,
+        `${prefix}nm off — إيقاف الحماية`
+      ],
+      notes: [
+        "صيغة الفاصل: 30s أو 5d أو 2m، والافتراضي 30s.",
+        saved ? `الحماية المحفوظة: [${saved.title}]، والفحص كل ${fmtMs(saved.intervalMs)}.` : "لا توجد حماية محفوظة لهذه المجموعة."
+      ]
+    }));
   }
 
   if (["off", "ايقاف", "stop"].includes(key)) {
