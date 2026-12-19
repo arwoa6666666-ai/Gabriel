@@ -1,5 +1,7 @@
 "use strict";
 
+const commandCard = require("../command-card");
+
 module.exports = async (
   api,
   event,
@@ -29,6 +31,25 @@ module.exports = async (
   if (access.isDeveloper !== true) return false;
 
   if (!threadID || !reply || !reply.messageID) {
+    if (threadID && typeof api?.sendMessage === "function") {
+      const prefix = String(((await loadData()) || {}).prefix || "/");
+      const help = commandCard({
+        title: "UNSEND SYSTEM",
+        description: "حذف رسالة أرسلها بوت JIBRIL من المحادثة.",
+        usage: [
+          "ردّ على رسالة البوت التي تريد حذفها.",
+          `${prefix}unsend — حذف الرسالة التي رددت عليها`,
+          `${prefix}delete — الاسم البديل للأمر`
+        ],
+        notes: ["لا يمكن حذف رسائل الأعضاء أو الرسائل التي لا تخص البوت."]
+      });
+      try {
+        const result = api.sendMessage(help, String(threadID),
+          error => { if (error) console.error("[UNSEND HELP]", error.message || error); },
+          event?.messageID);
+        if (result && typeof result.catch === "function") result.catch(error => console.error("[UNSEND HELP]", error.message || error));
+      } catch (error) { console.error("[UNSEND HELP]", error.message || error); }
+    }
     console.log("[UNSEND] Reply to a bot message first.");
     return false;
   }

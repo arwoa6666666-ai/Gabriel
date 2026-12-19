@@ -26,8 +26,44 @@ function toast(message, isError = false) {
   $("#toastArea").appendChild(node);
   setTimeout(() => node.remove(), 3700);
 }
+let panelAccessToken = "";
+let accessPromptDismissed = false;
+try { panelAccessToken = sessionStorage.getItem("jibrilAccessToken") || ""; } catch {}
+
 async function api(url, options = {}) {
-  const response = await fetch(url, { credentials: "same-origin", ...options, headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) } });
+  const request = () => fetch(url, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {}),
+      ...(panelAccessToken ? { Authorization: `Bearer ${panelAccessToken}` } : {})
+    }
+  });
+
+  let response = await request();
+  if (response.status === 401) {
+    panelAccessToken = "";
+    try { sessionStorage.removeItem("jibrilAccessToken"); } catch {}
+    if (accessPromptDismissed) throw new Error("رمز الوصول مطلوب. حدّث الصفحة للمحاولة من جديد.");
+    const entered = window.prompt("أدخل رمز الوصول الخاص بلوحة جبريل:");
+    if (!entered || !entered.trim()) {
+      accessPromptDismissed = true;
+      toast("لم يتم إدخال رمز الوصول. حدّث الصفحة عند الجاهزية.", true);
+      throw new Error("رمز الوصول مطلوب.");
+    }
+    panelAccessToken = entered.trim();
+    try { sessionStorage.setItem("jibrilAccessToken", panelAccessToken); } catch {}
+    response = await request();
+    if (response.status === 401) {
+      panelAccessToken = "";
+      accessPromptDismissed = true;
+      try { sessionStorage.removeItem("jibrilAccessToken"); } catch {}
+      toast("رمز الوصول غير صحيح. حدّث الصفحة وحاول مجددًا.", true);
+      throw new Error("رمز الوصول غير صحيح.");
+    }
+  }
+
   let data = {};
   try { data = await response.json(); } catch {}
   if (!response.ok) throw new Error(data.error || "تعذر تنفيذ الطلب.");
@@ -95,7 +131,7 @@ function renderStatus(data) {
 }
 async function refreshStatus() {
   try { renderStatus(await api("/api/status")); }
-  catch (error) { if (!error.message.includes("انتهت")) toast(error.message, true); }
+  catch (error) { if (!error.message.includes("انتهت") && !error.message.includes("رمز الوصول")) toast(error.message, true); }
 }
 $("#refreshBtn").addEventListener("click", refreshStatus);
 $("#refreshMusicBtn").addEventListener("click", loadMusicStatus);

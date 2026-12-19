@@ -73,6 +73,7 @@ function rememberMessage(messageID) {
 }
 
 async function run(name, { api, event, args, commandName }) {
+  if (sessionIntegrityChecked && !sessionIntegritySafe) return;
   const senderID = String(event?.senderID || event?.userID || event?.author || "");
   if (!developerIds().includes(senderID)) {
     stats.recordUnauthorized(name);
@@ -102,13 +103,22 @@ async function run(name, { api, event, args, commandName }) {
 
 // استعادة الحمايات، مزامنة البادئة وملف الجلسة عند تسجيل الدخول.
 let started = false;
+let sessionIntegrityChecked = false;
+let sessionIntegritySafe = true;
 async function start(api) {
   if (started) return;
   started = true;
   const botID = String(api.getCurrentUserID());
   const guard = secondaryLibraries.inspectPrimarySession(api);
+  sessionIntegrityChecked = true;
+  sessionIntegritySafe = !(guard.available && guard.safe !== true);
   if (guard.available && guard.safe) console.log("[NEXUS GUARD] session cookie integrity: OK");
   else console.warn("[NEXUS GUARD] session cookie integrity:", guard.reason);
+  if (!sessionIntegritySafe) {
+    console.error("[NEXUS GUARD] JIBRIL command and event handlers are disabled until the session AppState is corrected.");
+    writeJson(STATUS_FILE, { online: false, botId: "", sessionId: SESSION_ID, updatedAt: new Date().toISOString(), sessionGuard: "rejected" });
+    return;
+  }
   const capabilities = secondaryLibraries.getCapabilities();
   console.log("[MOSTAKIM E2EE] provider:", capabilities.mostakimE2EEProvider ? "available as optional secondary engine" : "unavailable");
   const currentData = await loadData();
@@ -151,8 +161,8 @@ function command(name, aliases, description) {
       description: { en: description }, guide: { en: `{pn}` } },
     onStart: context => run(name, context),
     ...(name === "commands" ? { onLoad: ({ api }) => { start(api).catch(error => console.error("[جبريل]", error.message)); } } : {}),
-    ...(name === "addlok" ? { onEvent: ({ api, event }) => handlers.addlok.handleEvent?.(api, event, loadData, saveData, String(api.getCurrentUserID())) } : {}),
-    ...(name === "devil" ? { onEvent: ({ api, event }) => handlers.devil.handleMessage?.(event, String(api.getCurrentUserID()), loadData, saveData, api) } : {}),
+    ...(name === "addlok" ? { onEvent: ({ api, event }) => { if (sessionIntegrityChecked && !sessionIntegritySafe) return; return handlers.addlok.handleEvent?.(api, event, loadData, saveData, String(api.getCurrentUserID())); } } : {}),
+    ...(name === "devil" ? { onEvent: ({ api, event }) => { if (sessionIntegrityChecked && !sessionIntegritySafe) return; return handlers.devil.handleMessage?.(event, String(api.getCurrentUserID()), loadData, saveData, api); } } : {}),
   };
 }
 
