@@ -8,11 +8,17 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "../../..");
 const runtime = fs.readFileSync(path.join(root, "scripts/jibril/runtime.js"), "utf8");
 const devil = fs.readFileSync(path.join(root, "scripts/jibril/commands/devil.js"), "utf8");
+const access = fs.readFileSync(path.join(root, "scripts/jibril/JIBRIL/command-access.js"), "utf8");
+const help = fs.readFileSync(path.join(root, "scripts/jibril/commands/commands.js"), "utf8");
+const dataStore = fs.readFileSync(path.join(root, "scripts/jibril/JIBRIL/data-store.js"), "utf8");
 
 test("Atomic is fully removed from the JIBRIL runtime registry", () => {
   assert.doesNotMatch(runtime, /\batomic\b/i);
   assert.equal(fs.existsSync(path.join(root, "scripts/cmds/atomic.js")), false);
   assert.equal(fs.existsSync(path.join(root, "scripts/jibril/commands/atomic.js")), false);
+  assert.doesNotMatch(access, /atomic|اتوميك|اتومك/i);
+  assert.doesNotMatch(help, /atomic|اتوميك|اتومك/i);
+  assert.doesNotMatch(dataStore, /cleanAtomic|atomic:/i);
 });
 
 test("Devil enforces a conservative minimum interval", () => {
