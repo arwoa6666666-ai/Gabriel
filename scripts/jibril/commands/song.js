@@ -94,29 +94,31 @@ async function search(query, source = "youtube") {
   }
 
   const entries = Array.isArray(data.entries) ? data.entries : [];
+  const candidates = [];
+  const seen = new Set();
   for (const entry of entries) {
     const seconds = parseDuration(entry.duration);
     const id = String(entry.id || "").trim();
     if (!id || seconds <= 0 || seconds > MAX_SECONDS) continue;
 
     const directUrl = String(entry.webpage_url || entry.original_url || entry.url || "");
-    const url = /^https?:\/\//i.test(directUrl)
+    const url = /^https?:\\/\\//i.test(directUrl)
       ? directUrl
       : source === "youtube"
         ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`
         : "";
-
-    if (!url) continue;
-    return {
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    candidates.push({
       videoId: id,
       title: String(entry.title || "أغنية بدون عنوان"),
       seconds,
       timestamp: formatDuration(seconds),
       url,
       source
-    };
+    });
   }
-  return null;
+  return candidates;
 }
 
 async function download(url, directory) {
@@ -173,53 +175,53 @@ module.exports = async (
   let directory = "";
   try {
     directory = fs.mkdtempSync(path.join(os.tmpdir(), "jibril-song-"));
-    let video = null;
-    let youtubeError = null;
+    const sources = ["youtube", "soundcloud"];
+    const failures = [];
+    let candidatesTried = 0;
 
-    try {
-      video = await search(query, "youtube");
-    } catch (error) {
-      youtubeError = error;
-      console.warn("[SONG] YouTube search unavailable:", error.message);
-    }
-
-    if (video) {
-      await reply(`🔎 ${video.title}\n⏱️ المدة: ${video.timestamp}\n⏳ جارٍ تجهيز الأغنية...`);
+    for (const source of sources) {
+      let candidates = [];
       try {
-        const file = await download(video.url, directory);
-        const stat = fs.statSync(file);
-        if (stat.size > MAX_BYTES) {
-          throw new Error("حجم الأغنية أكبر من 25 ميغابايت.");
-        }
-        await send(api, {
-          body: `🕊️ ${video.title}\n⏱️ ${video.timestamp}`,
-          attachment: fs.createReadStream(file)
-        }, threadID, event?.messageID);
-        return;
+        candidates = await search(query, source);
       } catch (error) {
-        youtubeError = error;
-        console.warn("[SONG] YouTube download unavailable; trying SoundCloud:", error.message);
+        failures.push(`${source}: ${error.message}`);
+        console.warn(`[SONG] ${source} search failed:`, error.message);
+        continue;
+      }
+
+      for (const candidate of candidates) {
+        candidatesTried += 1;
+        if (candidatesTried === 1) {
+          await reply(`🔎 وجدت: ${candidate.title}\\n⏱️ ${candidate.timestamp}\\n⏳ أتحقق من صلاحية المصدر...`);
+        }
         fs.rmSync(directory, { recursive: true, force: true });
         directory = fs.mkdtempSync(path.join(os.tmpdir(), "jibril-song-"));
+
+        try {
+          const file = await download(candidate.url, directory);
+          const stat = fs.statSync(file);
+          if (stat.size > MAX_BYTES) {
+            throw new Error("حجم الملف أكبر من 25 ميغابايت.");
+          }
+          await send(api, {
+            body: `🕊️ ${candidate.title}\\n⏱️ ${candidate.timestamp}\\nالمصدر: ${source === "youtube" ? "YouTube" : "SoundCloud"}`,
+            attachment: fs.createReadStream(file)
+          }, threadID, event?.messageID);
+          return;
+        } catch (error) {
+          const reason = String(error?.message || error).slice(0, 180);
+          failures.push(`${source} / ${candidate.title}: ${reason}`);
+          console.warn(`[SONG] Skipping unavailable ${source} result:`, reason);
+        }
       }
     }
 
-    const alternate = await search(query, "soundcloud");
-    if (!alternate) {
-      throw youtubeError || new Error("لم أجد نتيجة مناسبة على YouTube أو SoundCloud.");
-    }
-
-    await reply(`🎧 وجدت بديلاً على SoundCloud: ${alternate.title}\n⏱️ المدة: ${alternate.timestamp}\n⏳ جارٍ التحميل...`);
-    const file = await download(alternate.url, directory);
-    const stat = fs.statSync(file);
-    if (stat.size > MAX_BYTES) {
-      throw new Error("حجم الملف أكبر من 25 ميغابايت.");
-    }
-
-    await send(api, {
-      body: `🕊️ ${alternate.title}\n⏱️ ${alternate.timestamp}\nالمصدر: SoundCloud`,
-      attachment: fs.createReadStream(file)
-    }, threadID, event?.messageID);
+    const detail = failures.slice(-3).join(" | ");
+    throw new Error(
+      candidatesTried
+        ? `جُرّبت ${candidatesTried} نتائج ولم أجد ملفًا قابلًا للتنزيل. ${detail}`
+        : "لم أجد نتائج مناسبة على YouTube أو SoundCloud."
+    );
   } catch (error) {
     console.error("[SONG]", error?.stack || error);
     await reply(
