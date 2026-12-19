@@ -37,9 +37,9 @@ test("Devil parses the requested seconds, minutes, ranges and random shorthand",
 });
 
 test("Nexus rejection disables JIBRIL command and event handlers", () => {
-  assert.match(runtime, /sessionIntegritySafe = !\\(guard\\.available && guard\\.safe !== true\\)/);
-  assert.match(runtime, /if \\(sessionIntegrityChecked && !sessionIntegritySafe\\) return/);
-  assert.match(runtime, /sessionGuard: "rejected"/);
+  assert.ok(runtime.includes("sessionIntegritySafe = !(guard.available && guard.safe !== true);"));
+  assert.ok(runtime.includes("if (sessionIntegrityChecked && !sessionIntegritySafe) return;"));
+  assert.ok(runtime.includes('sessionGuard: "rejected"'));
 });
 
 test("Secondary FCA libraries expose Nexus session guard and Mostakim E2EE provider", () => {
