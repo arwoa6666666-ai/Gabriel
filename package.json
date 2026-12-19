@@ -54,7 +54,9 @@
     "fs": "^0.0.1-security",
     "https": "^1.0.0",
     "path": "^0.12.7",
-    "stream": "^0.0.3"
+    "stream": "^0.0.3",
+    "nexus-fca": "3.4.0",
+    "@mostakim-fca/v2": "2.2.3"
   },
   "scripts": {
     "build": "echo 'Build completed'",
