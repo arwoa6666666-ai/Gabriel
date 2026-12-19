@@ -480,3 +480,5 @@ module.exports._parseInterval = token => {
   return parsed?.ms || 0;
 };
 module.exports.aliases = ["devil"];
+
+module.exports._internals = { parseTimer, validTimer, describeTimer, nextDelay, tuning };
