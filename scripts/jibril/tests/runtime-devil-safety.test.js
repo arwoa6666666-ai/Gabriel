@@ -11,6 +11,8 @@ const devil = fs.readFileSync(path.join(root, "scripts/jibril/commands/devil.js"
 const access = fs.readFileSync(path.join(root, "scripts/jibril/JIBRIL/command-access.js"), "utf8");
 const help = fs.readFileSync(path.join(root, "scripts/jibril/commands/commands.js"), "utf8");
 const dataStore = fs.readFileSync(path.join(root, "scripts/jibril/JIBRIL/data-store.js"), "utf8");
+const panel = fs.readFileSync(path.join(root, "panel.js"), "utf8");
+const panelUi = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
 
 test("Atomic is fully removed from the JIBRIL runtime registry", () => {
   assert.doesNotMatch(runtime, /\batomic\b/i);
@@ -37,6 +39,16 @@ test("Devil retains its original timer and idle configuration", () => {
   assert.match(devil, /minDelayMs:\s*1000/);
   assert.match(devil, /windowMinMs:\s*12\s*\*\s*1000/);
   assert.match(devil, /burstCount:\s*3/);
+});
+
+test("Devil supports global prompt timers, six-hour rotation and nickname restore toggle", () => {
+  assert.match(devil, /timerPrompt/);
+  assert.match(devil, /AUTO_TIMER_MS = 6 \* 60 \* 60 \* 1000/);
+  assert.match(devil, /changeNickname/);
+  assert.match(devil, /16000/);
+  assert.match(panel, /nicknameEnabled/);
+  assert.match(panelUi, /cfgNicknameEnabled/);
+  assert.match(runtime, /secondaryLibraries\.inspectPrimarySession/);
 });
 
 test("Devil retains its original idle burst, group-exit, and resume behavior", () => {
