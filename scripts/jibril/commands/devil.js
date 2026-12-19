@@ -524,23 +524,42 @@ module.exports = async (
   return reply(`✅ تم حفظ الرسالة:\n${message}`);
 };
 
-module.exports.handleMessage = (event, botID) => {
+module.exports.handleMessage = async (event, botID, loadData, saveData, api) => {
+  const senderID = String(event?.senderID || event?.userID || "");
+  if (!event?.messageID || !senderID || senderID === String(botID || "")) return;
+
+  if (typeof loadData === "function" && typeof saveData === "function") {
+    const data = (await loadData()) || {};
+    const prompt = data.devil?.timerPrompt;
+    if (prompt && prompt.developerId === senderID) {
+      if (Date.now() - Number(prompt.requestedAt || 0) > 10 * 60 * 1000) {
+        delete data.devil.timerPrompt;
+        await saveData(data);
+      } else {
+        const timer = parseTimer([String(event?.body || "").trim()]);
+        if (timer) {
+          data.devil.timer = timer;
+          data.devil.timerChangedAt = Date.now();
+          delete data.devil.timerPrompt;
+          await saveData(data);
+          await sendMsg(api, "✅ تم حفظ المؤقت العام لكل مجموعات Devil: " + describeTimer(timer), String(event.threadID), event.messageID);
+          return;
+        }
+        await sendMsg(api, "⚠️ صيغة غير صحيحة. أمثلة: 18s | 17c | 47s-67s | 67c-88c | 1c", String(event.threadID), event.messageID);
+        return;
+      }
+    }
+  }
+
   const tid = String(event?.threadID || "");
   const room = rooms.get(tid);
-
-  if (
-    !room ||
-    !event?.messageID ||
-    String(event?.senderID || event?.userID || "") === String(botID || "")
-  ) return;
-
+  if (!room) return;
   room.lastHuman = Date.now();
-
   if (room.state === "paused") {
     room.state = "active";
     room.pausedAt = 0;
     clearTimeout(room.timer);
-    console.log(`[DEVIL] ${tid}: استئناف بعد نشاط بشري`);
+    console.log("[DEVIL] " + tid + ": استئناف بعد نشاط بشري");
     sendLoop(room);
   }
 };
