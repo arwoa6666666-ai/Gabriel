@@ -57,6 +57,8 @@ test("command access resolves Arabic and English aliases and rejects non-develop
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: false }), false);
   assert.equal(canExecuteCommand({ cmd: "unknown", isDeveloper: true }), false);
+  assert.equal(canExecuteCommand({ cmd: "atomic", isDeveloper: true }), false);
+  assert.equal(canExecuteCommand({ cmd: "اتوميك", isDeveloper: true }), false);
   assert.deepEqual([...ALLOWED_COMMANDS].sort(), ["commands", "nm", "nik", "prefix", "song", "unsend", "info", "addlok", "devil"].sort());
 });
 
@@ -66,6 +68,15 @@ test("nm interval parser handles seconds and minutes and rejects invalid values"
   assert.equal(nm._internals.parseInterval("5d"), 300000);
   assert.equal(nm._internals.parseInterval("0s"), null);
   assert.equal(nm._internals.parseInterval("hello"), null);
+});
+
+test("Devil timer parser enforces the 60-second floor", () => {
+  const devil = require("../commands/devil")._internals;
+  assert.deepEqual(devil.parseTimer(["10s"]), { mode: "fixed", min: 60000, max: 60000 });
+  assert.deepEqual(devil.parseTimer(["90s"]), { mode: "fixed", min: 90000, max: 90000 });
+  assert.deepEqual(devil.parseTimer(["60s", "90s"]), { mode: "range", min: 60000, max: 90000 });
+  assert.equal(devil.validTimer({ mode: "fixed", min: 30000, max: 30000 }), false);
+  assert.equal(devil.validTimer({ mode: "fixed", min: 60000, max: 60000 }), true);
 });
 
 test("info formatter displays day and clock values", () => {
@@ -143,30 +154,6 @@ test("YouTube song command exposes yt-dlp helpers and parses durations", () => {
   assert.equal(api.parseDuration(222), 222);
   assert.equal(api.parseDuration("invalid"), 0);
   assert.equal(api.formatDuration(222), "3:42");
-});
-
-test("data store migrates legacy Atomic intervals and keeps saved IDs", () => {
-  const data = normalizeData({
-    atomic: {
-      rooms: {
-        "123456": {
-          message: "رسالة جبريل", interval: 60000,
-          savedIds: ["987654", "bad", "987654"], enabled: true
-        },
-        "654321": {
-          message: "رسالة أخرى", timer: { minMs: 10000, maxMs: 30000 },
-          savedIds: ["111111"], enabled: false
-        },
-        invalid: { message: "تجاهل", interval: 60000, enabled: true }
-      }
-    }
-  });
-  assert.equal(data.atomic.rooms["123456"].message, "رسالة جبريل");
-  assert.deepEqual(data.atomic.rooms["123456"].timer, { minMs: 60000, maxMs: 60000 });
-  assert.deepEqual(data.atomic.rooms["123456"].savedIds, ["987654"]);
-  assert.equal(data.atomic.rooms["123456"].enabled, true);
-  assert.deepEqual(data.atomic.rooms["654321"].timer, { minMs: 10000, maxMs: 30000 });
-  assert.equal(data.atomic.rooms.invalid, undefined);
 });
 
 test("Addlok performs the real addUserToGroup call after only a 1ms local delay", async () => {
