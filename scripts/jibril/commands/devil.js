@@ -12,7 +12,6 @@ const tuning = {
 };
 
 const UNIT_MS = { s: 1000, d: 60000, m: 60000 };
-const CALL_TIMEOUT = 30000;
 
 const norm = s => String(s || "").trim().toLowerCase()
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
@@ -20,41 +19,6 @@ const norm = s => String(s || "").trim().toLowerCase()
 const errText = e => e?.message || e?.error ||
   (typeof e === "string" ? e : "خطأ غير معروف");
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-function callApi(api, name, args) {
-  return new Promise((resolve, reject) => {
-    const fn = api?.[name];
-    if (typeof fn !== "function") {
-      reject(new Error(`المكتبة لا توفر الدالة ${name}`));
-      return;
-    }
-
-    let done = false;
-    const finish = (err, value) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      err ? reject(err) : resolve(value);
-    };
-
-    const timer = setTimeout(
-      () => finish(new Error("انتهت مهلة الطلب")),
-      CALL_TIMEOUT
-    );
-
-    try {
-      const result = fn.call(api, ...args, (err, value) =>
-        finish(err, value)
-      );
-      if (result && typeof result.then === "function") {
-        result.then(value => finish(null, value), finish);
-      }
-    } catch (error) {
-      finish(error);
-    }
-  });
-}
 
 function sendMsg(api, text, threadID, replyTo) {
   return new Promise(resolve => {
@@ -87,7 +51,17 @@ function sendMsg(api, text, threadID, replyTo) {
 
 async function getCfg(ctx) {
   const data = (await ctx.loadData()) || {};
-  return data.devil || {};
+  const cfg = data.devil || {};
+  if (cfg.timer && typeof cfg.timer === "object") {
+    const min = Math.max(tuning.minDelayMs, Number(cfg.timer.min) || tuning.minDelayMs);
+    const max = Math.max(min, Number(cfg.timer.max) || min);
+    if (min !== cfg.timer.min || max !== cfg.timer.max) {
+      cfg.timer = { ...cfg.timer, min, max };
+      data.devil = cfg;
+      await ctx.saveData(data);
+    }
+  }
+  return cfg;
 }
 
 async function persistRoom(ctx, tid, enabled) {
@@ -310,24 +284,6 @@ function startRoom(ctx, tid) {
   return room;
 }
 
-async function resumeAll(ctx) {
-  const data = (await ctx.loadData()) || {};
-  const cfg = data.devil || {};
-  const savedRooms = cfg.rooms || {};
-  let restored = 0;
-
-  for (const [tid, enabled] of Object.entries(savedRooms)) {
-    if (enabled !== true || !/^\d{5,25}$/.test(tid)) continue;
-    if (rooms.has(tid)) continue;
-
-    startRoom(ctx, tid);
-    restored++;
-    console.log(`[DEVIL] restored room ${tid}`);
-  }
-
-  return restored;
-}
-
 module.exports = async (
   api, event, args, startTime, loadData, saveData, timers,
   config, host, sent, botID, builtins, customs, commands, access = {}
@@ -389,7 +345,6 @@ module.exports = async (
   }
 
   if (["room", "غرفه", "روم", "تشغيل"].includes(key) && rest.length === 1) {
-    await resumeAll(ctx);
     startRoom(ctx, tid);
     await persistRoom(ctx, tid, true);
 
@@ -403,7 +358,7 @@ module.exports = async (
       (missing.length
         ? `⚠️ ينقص إعداد: ${missing.join(" و")}. سيبدأ عند اكتماله.`
         : `📝 الرسالة: ${cfg.message}\n⏱ المؤقت: ${describeTimer(cfg.timer)}`) +
-      "\n\nيراقب نشاط الأعضاء: 3 دقائق صمت ثم 3 رسائل، وبعدها توقف 16 دقيقة."
+      "\n\nيراقب نشاط الأعضاء: بعد 3 دقائق صمت يتوقف الإرسال، وبعد 16 دقيقة خمول يُوقف الأمر دون مغادرة المجموعة."
     );
   }
 
