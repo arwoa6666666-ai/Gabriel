@@ -25,9 +25,8 @@ function inspectPrimarySession(api) {
   try {
     const appState = typeof api?.getAppState === "function" ? api.getAppState() : null;
     let safe;
-    if (typeof nexusUtils.validateSession === "function") {
-      const result = nexusUtils.validateSession(appState);
-      safe = typeof result === "boolean" ? result : result?.valid === true || result?.isValid === true;
+    if (typeof nexusUtils.isSafeAppState === "function") {
+      safe = nexusUtils.isSafeAppState(appState) === true;
     } else {
       const cookies = Array.isArray(appState) ? appState : [];
       const keys = new Set(cookies.map(cookie => String(cookie?.key || cookie?.name || "")));
