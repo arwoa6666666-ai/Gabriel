@@ -5,13 +5,16 @@ const rooms = new Map();
 const tuning = {
   pollMs: 3000,
   silenceMs: 3 * 60 * 1000,
+  burstCount: 3,
+  burstGapMs: 1000,
   pauseMs: 16 * 60 * 1000,
-  minDelayMs: 60000,
+  minDelayMs: 1000,
   idleRetryMs: 5000,
-  windowMinMs: 60 * 1000
+  windowMinMs: 12 * 1000
 };
 
 const UNIT_MS = { s: 1000, d: 60000, m: 60000 };
+const CALL_TIMEOUT = 30000;
 
 const norm = s => String(s || "").trim().toLowerCase()
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
@@ -19,6 +22,41 @@ const norm = s => String(s || "").trim().toLowerCase()
 const errText = e => e?.message || e?.error ||
   (typeof e === "string" ? e : "خطأ غير معروف");
 
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function callApi(api, name, args) {
+  return new Promise((resolve, reject) => {
+    const fn = api?.[name];
+    if (typeof fn !== "function") {
+      reject(new Error(`المكتبة لا توفر الدالة ${name}`));
+      return;
+    }
+
+    let done = false;
+    const finish = (err, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      err ? reject(err) : resolve(value);
+    };
+
+    const timer = setTimeout(
+      () => finish(new Error("انتهت مهلة الطلب")),
+      CALL_TIMEOUT
+    );
+
+    try {
+      const result = fn.call(api, ...args, (err, value) =>
+        finish(err, value)
+      );
+      if (result && typeof result.then === "function") {
+        result.then(value => finish(null, value), finish);
+      }
+    } catch (error) {
+      finish(error);
+    }
+  });
+}
 
 function sendMsg(api, text, threadID, replyTo) {
   return new Promise(resolve => {
@@ -51,17 +89,7 @@ function sendMsg(api, text, threadID, replyTo) {
 
 async function getCfg(ctx) {
   const data = (await ctx.loadData()) || {};
-  const cfg = data.devil || {};
-  if (cfg.timer && typeof cfg.timer === "object") {
-    const min = Math.max(tuning.minDelayMs, Number(cfg.timer.min) || tuning.minDelayMs);
-    const max = Math.max(min, Number(cfg.timer.max) || min);
-    if (min !== cfg.timer.min || max !== cfg.timer.max) {
-      cfg.timer = { ...cfg.timer, min, max };
-      data.devil = cfg;
-      await ctx.saveData(data);
-    }
-  }
-  return cfg;
+  return data.devil || {};
 }
 
 async function persistRoom(ctx, tid, enabled) {
@@ -189,13 +217,7 @@ async function sendLoop(room) {
 
   room.sending = true;
   try {
-    const sent = await post(room, String(cfg.message));
-    if (!sent) {
-      stopRoom(room.tid);
-      await persistRoom(room.ctx, room.tid, false).catch(() => {});
-      console.error(`[DEVIL] ${room.tid}: تم إيقاف الإرسال بعد فشل الطلب`);
-      return;
-    }
+    await post(room, String(cfg.message));
   } finally {
     room.sending = false;
   }
@@ -211,8 +233,16 @@ async function enterPause(room) {
   room.state = "paused";
   room.pausedAt = Date.now();
 
-  // لا ترسل رسائل إضافية عند الخمول؛ أوقف النشاط بدل تكثيفه.
-  console.log(`[DEVIL] ${room.tid}: توقف الإرسال بعد فترة الصمت`);
+  const cfg = await getCfg(room.ctx);
+  if (cfg.message) {
+    for (let i = 0; i < tuning.burstCount; i++) {
+      if (room.stopped || room.state !== "paused") return;
+      await post(room, String(cfg.message));
+      if (i < tuning.burstCount - 1) await sleep(tuning.burstGapMs);
+    }
+  }
+
+  console.log(`[DEVIL] ${room.tid}: توقف مؤقت بعد الصمت`);
 }
 
 async function leaveRoom(room) {
@@ -227,8 +257,15 @@ async function leaveRoom(room) {
     console.error(`[DEVIL] تعذر حفظ خروج ${tid}:`, errText(error));
   }
 
-  // لا يغادر الحساب المجموعة تلقائيًا؛ يوقف الأمر ويحفظ الحالة فقط.
-  console.log(`[DEVIL] ${tid}: أُوقف الأمر بعد استمرار الخمول`);
+  try {
+    await callApi(ctx.api, "removeUserFromGroup", [
+      String(ctx.BOT_ID),
+      String(tid)
+    ]);
+    console.log(`[DEVIL] ${tid}: خرج البوت بعد استمرار الصمت`);
+  } catch (error) {
+    console.error(`[DEVIL] تعذر الخروج من ${tid}:`, errText(error));
+  }
 }
 
 function startRoom(ctx, tid) {
@@ -284,6 +321,24 @@ function startRoom(ctx, tid) {
   return room;
 }
 
+async function resumeAll(ctx) {
+  const data = (await ctx.loadData()) || {};
+  const cfg = data.devil || {};
+  const savedRooms = cfg.rooms || {};
+  let restored = 0;
+
+  for (const [tid, enabled] of Object.entries(savedRooms)) {
+    if (enabled !== true || !/^\d{5,25}$/.test(tid)) continue;
+    if (rooms.has(tid)) continue;
+
+    startRoom(ctx, tid);
+    restored++;
+    console.log(`[DEVIL] restored room ${tid}`);
+  }
+
+  return restored;
+}
+
 module.exports = async (
   api, event, args, startTime, loadData, saveData, timers,
   config, host, sent, botID, builtins, customs, commands, access = {}
@@ -318,10 +373,11 @@ module.exports = async (
       `• ${prefix}devil off all — إيقاف الكل\n` +
       `• ${prefix}devil info — المعلومات\n` +
       `• ${prefix}devil تحديث — مسح الإعدادات\n\n` +
-      "60s: أقل فاصل مسموح بين الرسائل\n" +
-      "1d: فاصل 60 ثانية\n" +
-      "أي قيمة أقل من 60 ثانية تُرفع إلى 60 ثانية\n\n" +
-      "بعد 3 دقائق صمت يتوقف الإرسال دون إرسال دفعة رسائل، وبعد استمرار الخمول 16 دقيقة يُوقف الأمر فقط دون مغادرة المجموعة."
+      "56s: ثابت كل 56 ثانية\n" +
+      "1d: عشوائي من 12 إلى 60 ثانية\n" +
+      "25s 48s أو 25s-48s: عشوائي بينهما\n" +
+      "ثابت 1d أو عشوائي 56s\n\n" +
+      "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف 16 دقيقة، وبعدها يخرج إن لم يعد النشاط."
     );
   }
 
@@ -335,7 +391,7 @@ module.exports = async (
     if (!timer) {
       return reply(
         "⚠️ صيغة غير صحيحة.\n" +
-        "أمثلة: 60s | 1d | 60s 90s | ثابت 1d (الحد الأدنى 60 ثانية)"
+        "أمثلة: 56s | 1d | 25s 48s | 25s-48s | ثابت 1d"
       );
     }
 
@@ -345,6 +401,7 @@ module.exports = async (
   }
 
   if (["room", "غرفه", "روم", "تشغيل"].includes(key) && rest.length === 1) {
+    await resumeAll(ctx);
     startRoom(ctx, tid);
     await persistRoom(ctx, tid, true);
 
@@ -358,7 +415,7 @@ module.exports = async (
       (missing.length
         ? `⚠️ ينقص إعداد: ${missing.join(" و")}. سيبدأ عند اكتماله.`
         : `📝 الرسالة: ${cfg.message}\n⏱ المؤقت: ${describeTimer(cfg.timer)}`) +
-      "\n\nيراقب نشاط الأعضاء: بعد 3 دقائق صمت يتوقف الإرسال، وبعد 16 دقيقة خمول يُوقف الأمر دون مغادرة المجموعة."
+      "\n\nيراقب نشاط الأعضاء: 3 دقائق صمت ثم 3 رسائل، وبعدها توقف 16 دقيقة."
     );
   }
 
@@ -396,7 +453,7 @@ module.exports = async (
         0,
         tuning.pauseMs - (Date.now() - room.pausedAt)
       );
-      status = `⏸ توقف مؤقت — إيقاف الأمر بعد ${Math.ceil(left / 1000)} ثانية إن لم يعد النشاط`;
+      status = `⏸ توقف مؤقت — الخروج بعد ${Math.ceil(left / 1000)} ثانية إن لم يعد النشاط`;
     }
 
     return reply(
@@ -415,7 +472,7 @@ module.exports = async (
     return reply(
       "🔄 تم مسح الرسالة والمؤقت.\n" +
       `1) ${prefix}devil <النص>\n` +
-      `2) ${prefix}devil مؤقت 60s\n` +
+      `2) ${prefix}devil مؤقت 30s\n` +
       "المجموعات النشطة ستنتظر الإعدادات الجديدة."
     );
   }
@@ -462,6 +519,7 @@ module.exports.handleMessage = (event, botID) => {
   }
 };
 
+module.exports.resumeAll = resumeAll;
 
 module.exports.stopAll = () => {
   for (const tid of [...rooms.keys()]) stopRoom(tid);
@@ -479,5 +537,3 @@ module.exports._parseInterval = token => {
   return parsed?.ms || 0;
 };
 module.exports.aliases = ["devil"];
-
-module.exports._internals = { parseTimer, validTimer, describeTimer, nextDelay, tuning };
