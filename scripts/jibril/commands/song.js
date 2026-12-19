@@ -102,7 +102,7 @@ async function search(query, source = "youtube") {
     if (!id || seconds <= 0 || seconds > MAX_SECONDS) continue;
 
     const directUrl = String(entry.webpage_url || entry.original_url || entry.url || "");
-    const url = /^https?:\\/\\//i.test(directUrl)
+    const url = /^https?:\/\//i.test(directUrl)
       ? directUrl
       : source === "youtube"
         ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`
