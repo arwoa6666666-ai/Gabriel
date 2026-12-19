@@ -22,8 +22,10 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   if (!tid) return;
   const prefix = String((await loadData())?.prefix || "/");
   const lines = [
-    "╭━━━━━━━━━━━━━━━━━━━━━━━━━━╮", "       ✦  J I B R I L  ✦",
-    "          مركز الأوامر", "╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯", ""
+    "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮",
+    "         𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆",
+    "          مركز الأوامر",
+    "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯", ""
   ];
   for (const section of SECTIONS) {
     const entries = section.items.filter(([name]) => name === "commands" || typeof commands?.[name] === "function");
@@ -35,7 +37,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
     }
     lines.push("");
   }
-  lines.push("━━━━━━━━━━━━━━━━━━━━━━━━━━", "البادئة الحالية: " + prefix, "🔒 الوصول للمطورين المصرّح لهم فقط.");
+  lines.push("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", "𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆", "البادئة الحالية: " + prefix, "🔒 الوصول للمطورين المصرّح لهم فقط.");
   return api.sendMessage(lines.join("\n"), tid,
     error => { if (error) console.error("[جبريل COMMANDS]", error.message || error); }, event?.messageID);
 };
