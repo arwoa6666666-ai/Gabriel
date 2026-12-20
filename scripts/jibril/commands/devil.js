@@ -18,6 +18,10 @@ const UNIT_MS = { s: 1000, c: 60000, d: 60000, m: 60000 };
 const CALL_TIMEOUT = 30000;
 
 const REPEAT_HEADER = "𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆";
+const AUTO_ROTATE_MS = 6 * 60 * 60 * 1000;
+let autoRotationTimer = null;
+let autoRotationContext = null;
+const FOOTER_GLYPHS = Array.from("𝑨𝑩𝑪𝑫𝑬𝑭𝑮𝑯𝑰𝑱𝑲𝑳𝑴𝑵𝑶𝑷𝑸𝑹𝑺𝑻𝑼𝑽𝑾𝑿𝒀𝒁");
 
 const norm = s => String(s || "").trim().toLowerCase()
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
@@ -144,7 +148,8 @@ function parseTimer(tokens) {
   }
 
   const value = values[0];
-  const mode = force || (value.unit === "s" ? "fixed" : "window");
+  // 1c يحتفظ بالنمط العشوائي القديم؛ بقية قيم c مدد دقائق ثابتة.
+  const mode = force || (value.unit === "s" || (value.unit === "c" && value.ms !== 60000) ? "fixed" : "window");
 
   if (mode === "fixed") {
     const ms = Math.max(tuning.minDelayMs, value.ms);
@@ -184,8 +189,64 @@ function nextDelay(timer) {
   return Math.min(timer.max, Math.max(timer.min, rounded));
 }
 
+function randomFooter() {
+  const chars = [...FOOTER_GLYPHS];
+  const picked = [];
+  while (picked.length < 5 && chars.length) {
+    const index = Math.floor(Math.random() * chars.length);
+    picked.push(chars.splice(index, 1)[0]);
+  }
+  return `⌁ ${picked.join(" ")} ⌁`;
+}
+
+function randomAutoTimer() {
+  const min = (12 + Math.floor(Math.random() * 19)) * 1000;
+  const max = (31 + Math.floor(Math.random() * 30)) * 1000;
+  return { mode: "window", min, max };
+}
+
+async function rotateAutoTimer(ctx) {
+  const data = (await ctx.loadData()) || {};
+  data.devil ||= {};
+  const cfg = data.devil;
+  if (cfg.timerManual === true) return false;
+  const now = Date.now();
+  if (cfg.timer && !Number.isFinite(Number(cfg.nextAutoRotationAt))) {
+    cfg.timerManual = true;
+    await ctx.saveData(data);
+    return false;
+  }
+  if (!cfg.timer || !Number.isFinite(Number(cfg.nextAutoRotationAt))) {
+    cfg.timer = randomAutoTimer();
+    cfg.timerManual = false;
+    cfg.nextAutoRotationAt = now + AUTO_ROTATE_MS;
+    await ctx.saveData(data);
+    return true;
+  }
+  if (now < Number(cfg.nextAutoRotationAt)) return false;
+  cfg.timer = randomAutoTimer();
+  cfg.timerManual = false;
+  cfg.autoTimerChangedAt = now;
+  cfg.nextAutoRotationAt = now + AUTO_ROTATE_MS;
+  await ctx.saveData(data);
+  console.log("[DEVIL] تم تدوير المؤقت التلقائي بعد 6 ساعات");
+  return true;
+}
+
+function ensureAutoRotation(ctx) {
+  autoRotationContext = ctx;
+  if (autoRotationTimer) return;
+  autoRotationTimer = setInterval(() => {
+    if (autoRotationContext) rotateAutoTimer(autoRotationContext).catch(error =>
+      console.error("[DEVIL] تعذر تحديث المؤقت التلقائي:", errText(error))
+    );
+  }, 60 * 1000);
+  autoRotationTimer.unref?.();
+  rotateAutoTimer(ctx).catch(error => console.error("[DEVIL] تعذر تهيئة المؤقت التلقائي:", errText(error)));
+}
+
 async function post(room, message) {
-  const repeatedMessage = `${REPEAT_HEADER}\n${String(message ?? "")}`;
+  const repeatedMessage = `${REPEAT_HEADER}\n${String(message ?? "")}\n\n${randomFooter()}`;
   const info = await sendMsg(room.api, repeatedMessage, room.tid);
 
   if (info?.messageID && Array.isArray(room.botSentMessages)) {
@@ -326,6 +387,7 @@ function startRoom(ctx, tid) {
 }
 
 async function resumeAll(ctx) {
+  ensureAutoRotation(ctx);
   const data = (await ctx.loadData()) || {};
   const cfg = data.devil || {};
   const savedRooms = cfg.rooms || {};
@@ -360,6 +422,7 @@ module.exports = async (
     botSentMessages: sent || []
   };
 
+  ensureAutoRotation(ctx);
   const data = (await loadData()) || {};
   data.devil ||= {};
   const d = data.devil;
@@ -377,10 +440,10 @@ module.exports = async (
       `• ${prefix}devil off all — إيقاف الكل\n` +
       `• ${prefix}devil info — المعلومات\n` +
       `• ${prefix}devil تحديث — مسح الإعدادات\n\n` +
-      "56s: ثابت كل 56 ثانية\n" +
-      "1d: عشوائي من 12 إلى 60 ثانية\n" +
-      "25s 48s أو 25s-48s: عشوائي بينهما\n" +
-      "ثابت 1d أو عشوائي 56s\n\n" +
+      "18s: كل 18 ثانية\n" +
+      "17c: كل 17 دقيقة\n" +
+      "47s-67s أو 67c-88c: فاصل عشوائي ضمن النطاق\n" +
+      "1c: النمط العشوائي القديم\n\n" +
       "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف 16 دقيقة، وبعدها يخرج إن لم يعد النشاط."
     );
   }
@@ -413,6 +476,8 @@ module.exports = async (
     }
 
     d.timer = timer;
+    d.timerManual = true;
+    d.nextAutoRotationAt = null;
     await saveData(data);
     return reply(`✅ تم حفظ المؤقت: ${describeTimer(timer)}`);
   }
@@ -485,7 +550,10 @@ module.exports = async (
   if (["تحديث", "update", "reset"].includes(key)) {
     d.message = "";
     d.timer = null;
+    d.timerManual = false;
+    d.nextAutoRotationAt = null;
     await saveData(data);
+    await rotateAutoTimer(ctx);
     return reply(
       "🔄 تم مسح الرسالة والمؤقت.\n" +
       `1) ${prefix}devil <النص>\n` +
@@ -532,6 +600,8 @@ module.exports.handleMessage = async (event, botID, runtime = {}) => {
       const data = (await pending.loadData()) || {};
       data.devil ||= {};
       data.devil.timer = timer;
+      data.devil.timerManual = true;
+      data.devil.nextAutoRotationAt = null;
       await pending.saveData(data);
       await sendMsg(runtime.api, `✅ تم حفظ المؤقت: ${describeTimer(timer)}`, tid);
     }
@@ -564,9 +634,13 @@ module.exports.stopAll = () => {
 
 module.exports.tuning = tuning;
 module.exports._internals = {
+  parseDur,
   parseTimer,
   nextDelay,
   describeTimer,
+  randomFooter,
+  randomAutoTimer,
+  rotateAutoTimer,
   rooms
 };
 module.exports._parseInterval = token => {
