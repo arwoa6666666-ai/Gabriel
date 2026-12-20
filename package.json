@@ -55,7 +55,7 @@
     "totp-generator": "^0.0.13",
     "websocket-stream": "^5.5.2",
     "fca-nx": "7.6.9",
-    "nexus-fca": "4.4.1",
+    "nexus-fca": "3.4.0",
     "@mostakim-fca/v2": "2.2.3"
   },
   "scripts": {
