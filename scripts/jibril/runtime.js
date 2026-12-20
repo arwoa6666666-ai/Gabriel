@@ -25,6 +25,19 @@ const timers = Object.create(null);
 const seenMessages = new Map();
 const MAX_COMMAND_LENGTH = 1200;
 const MAX_SEEN_MESSAGES = 5000;
+const REPLY_TYPING_DELAY_MS = 3000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function waitBeforeCommandReply(api, threadID) {
+  try {
+    if (typeof api?.sendTypingIndicator === "function") {
+      api.sendTypingIndicator(String(threadID), () => {});
+    }
+  } catch (error) {
+    console.warn("[JIBRIL TYPING] تعذر إظهار مؤشر الكتابة:", String(error?.message || error).slice(0, 120));
+  }
+  await sleep(REPLY_TYPING_DELAY_MS);
+}
 const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")) || {}; } catch { return {}; } };
 function writeJson(file, value) {
   const temporary = `${file}.${process.pid}.tmp`;
@@ -85,6 +98,7 @@ async function run(name, { api, event, args, commandName }) {
   full.rawText = (Array.isArray(args) ? args : []).join(" ");
   try {
     stats.recordCommand(name, senderID, String(event?.threadID || ""));
+    await waitBeforeCommandReply(api, event?.threadID || "");
     await handlers[name](api, event, full, startedAt, loadData, saveData, timers, commandConfig(),
       { platform: process.platform, arch: process.arch, node: process.version },
       [], String(api.getCurrentUserID()), names, [], handlers,
@@ -101,7 +115,6 @@ async function run(name, { api, event, args, commandName }) {
 const BOT_NICKNAME = "｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪";
 const NICK_GROUP_GAP_MS = 2000;
 const NICK_SWEEP_GAP_MS = 16 * 1000;
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function botNicknameGuardEnabled() {
   const config = readJson(path.join(DATA_DIR, "config.json"));
   const session = config.SESSIONS?.[SESSION_ID] || {};
