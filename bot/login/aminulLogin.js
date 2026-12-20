@@ -1,7 +1,14 @@
 "use strict";
 
 const fs = require("fs-extra");
-const login = require("@vangbanlanhat/fca-unofficial");
+const fcaNx = require("fca-nx");
+const login = typeof fcaNx.login === "function"
+  ? fcaNx.login
+  : (typeof fcaNx.default === "function" ? fcaNx.default : fcaNx);
+
+if (typeof login !== "function") {
+  throw new TypeError("fca-nx did not expose a compatible login() function.");
+}
 
 const nameOf = cookie => cookie.key || cookie.name;
 
@@ -22,13 +29,51 @@ const getUserIdFromAppState = appState => appState.find(c => nameOf(c) === "c_us
 function loginWithAccountTxt(file, options = {}) {
   const check = validateAccountTxt(file);
   if (!check.valid) return Promise.reject(new Error(check.error));
+
   const appState = JSON.parse(fs.readFileSync(file, "utf8"))
-    .map(c => ({ ...c, key: nameOf(c), domain: c.domain || ".facebook.com", path: c.path || "/" }));
+    .map(cookie => ({
+      ...cookie,
+      key: nameOf(cookie),
+      domain: cookie.domain || ".facebook.com",
+      path: cookie.path || "/"
+    }));
+
+  const loginOptions = {
+    listenEvents: true,
+    selfListen: false,
+    ...options,
+    autoReconnect: true
+  };
+
   return new Promise((resolve, reject) => {
-    login({ appState }, { listenEvents: true, selfListen: false, ...options, autoReconnect: true }, (error, api) => {
+    login({ appState }, loginOptions, (error, api) => {
       if (error) return reject(error);
-      try { fs.writeFileSync(file, JSON.stringify(api.getAppState(), null, 2), { mode: 0o600 }); }
-      catch (saveError) { console.warn("Could not save updated session:", saveError.message); }
+      if (!api || typeof api.listenMqtt !== "function" || typeof api.getCurrentUserID !== "function") {
+        return reject(new Error("fca-nx login returned an API object missing required Messenger methods."));
+      }
+
+      try {
+        if (typeof api.getAppState === "function") {
+          fs.writeFileSync(file, JSON.stringify(api.getAppState(), null, 2), { mode: 0o600 });
+        }
+      } catch (saveError) {
+        console.warn("Could not save updated session:", saveError.message);
+      }
+
+      // FCA-NX session snapshots are an additional recovery layer; keep this
+      // optional so login still works on builds that do not expose the helper.
+      try {
+        if (typeof api.autoSaveSession === "function") {
+          api.autoSaveSession(file, {
+            interval: 3 * 60 * 1000,
+            backup: true,
+            maxBackups: 5
+          });
+        }
+      } catch (saveError) {
+        console.warn("FCA-NX automatic session backup is unavailable:", saveError.message);
+      }
+
       resolve(api);
     });
   });
