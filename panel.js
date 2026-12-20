@@ -203,7 +203,9 @@ function buildPanelStatus(online = true) {
   const cpuModel = cpuList[0]?.model || "غير معروف";
   const logicalCores = Math.max(1, cpuList.length || Number(os.availableParallelism?.()) || 1);
   const systemUptimeSeconds = Math.max(0, Math.floor(os.uptime()));
+  const savedConfig = readJson(path.join(DATA_DIR, "config.json"), {});
   const protectionLayers = [
+    { id: "bot-nickname-guard", name: "تثبيت كنية حساب البوت تلقائياً في المجموعات", enabled: SESSION_IDS.some(id => savedConfig.SESSIONS?.[id]?.BOT_NICK_GUARD_ENABLED !== false) },
     { id: "public-panel", name: "اللوحة بلا كلمة مرور؛ كل من يملك الرابط يستطيع التحكم", enabled: false },
     { id: "security-headers", name: "رؤوس حماية HTTP للواجهة وواجهات API", enabled: true },
     { id: "csp", name: "سياسة أمان محتوى تمنع السكربتات الخارجية", enabled: true },
