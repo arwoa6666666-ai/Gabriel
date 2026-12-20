@@ -154,11 +154,12 @@ async function runBotNicknameSweep(api, botID) {
     const threadID = String(groups[index].threadID);
     try {
       const { info } = await readThread(api, threadID);
-      if (!info) continue;
-      const nicknames = info.nicknames || info.customNicknames || {};
-      if (String(nicknames[botID] || "") !== BOT_NICKNAME) {
-        await apiCall(api, "changeNickname", [BOT_NICKNAME, threadID, String(botID)]);
-        console.log("[BOT NICK] تم تثبيت الكنية في مجموعة " + threadID);
+      if (info) {
+        const nicknames = info.nicknames || info.customNicknames || {};
+        if (String(nicknames[botID] || "") !== BOT_NICKNAME) {
+          await apiCall(api, "changeNickname", [BOT_NICKNAME, threadID, String(botID)]);
+          console.log("[BOT NICK] تم تثبيت الكنية في مجموعة " + threadID);
+        }
       }
     } catch (error) {
       console.warn("[BOT NICK] تعذر تحديث مجموعة " + threadID + ":", String(error?.message || error).slice(0, 160));
