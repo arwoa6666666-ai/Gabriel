@@ -480,7 +480,7 @@ module.exports = async (
     if (!timer) {
       return reply(
         "⚠️ صيغة غير صحيحة.\n" +
-        "أمثلة: 56s | 4c | 4s-7s | 4c-7c | ثابت 4c"
+        "أمثلة: 18s | 17c | 47s-67s | 67c-88c | 1c"
       );
     }
 
