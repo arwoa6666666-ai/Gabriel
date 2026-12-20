@@ -85,7 +85,7 @@ function rememberMessage(messageID) {
 
 async function run(name, { api, event, args, commandName }) {
   const senderID = String(event?.senderID || event?.userID || event?.author || "");
-  if (!developerIds().includes(senderID)) {
+  const savedConfig = readJson(path.join(DATA_DIR, "config.json"));\n  const disabledCommands = savedConfig.SESSIONS?.[SESSION_ID]?.DISABLED_COMMANDS || [];\n  if (Array.isArray(disabledCommands) && disabledCommands.includes(name)) return;\n  if (!developerIds().includes(senderID)) {
     stats.recordUnauthorized(name);
     stats.save();
     return;
@@ -336,6 +336,27 @@ async function processMessengerQueue() {
       current.history[job.threadID] = (Array.isArray(messages) ? messages : []).map(normalizeMessengerMessage).reverse();
       current.openThreadID = job.threadID;
       current.connected = true;
+      current.updatedAt = new Date().toISOString();
+      messengerWrite(current);
+    } else if (job.action === "command") {
+      const raw = String(job.command || "").trim();
+      const data = loadData();
+      const prefix = String(data.prefix || global.GoatBot?.config?.prefix || "/");
+      const source = raw.startsWith(prefix) ? raw.slice(prefix.length).trim() : raw;
+      const parts = source.split(/\\s+/).filter(Boolean);
+      const requested = String(parts.shift() || "").toLowerCase();
+      const aliases = { help:"commands",اوامر:"commands",ابتايم:"uptime",uptime:"uptime",بادئة:"prefix",كنيات:"nik",اسم:"nm",اغنية:"song",delete:"unsend",اتوميك:"atomic",اتومك:"atomic" };
+      const name = aliases[requested] || requested;
+      if (!names.includes(name)) throw new Error("الأمر غير معروف أو غير متاح.");
+      const owner = developerIds()[0];
+      if (!owner) throw new Error("لم يتم إعداد معرف المطور لهذه الجلسة.");
+      await run(name, {
+        api: messengerApi,
+        event: { threadID: String(job.threadID), senderID: owner, userID: owner, messageID: "panel-" + String(job.id || Date.now()), body: raw },
+        args: parts,
+        commandName: requested
+      });
+      current.lastAction = { ok: true, action: "command", threadID: job.threadID, command: name, at: new Date().toISOString() };
       current.updatedAt = new Date().toISOString();
       messengerWrite(current);
     } else if (job.action === "send") {
