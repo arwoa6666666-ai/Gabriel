@@ -168,3 +168,42 @@ test("data store preserves valid Atomic room settings", () => {
   assert.equal(data.atomic.rooms["123456"].enabled, true);
   assert.equal(data.atomic.rooms.invalid, undefined);
 });
+
+test("Devil timer parser handles seconds, minute values, ranges and legacy random 1c", () => {
+  const devil = require("../commands/devil");
+  const parse = devil._internals.parseTimer;
+
+  assert.deepEqual(parse(["18s"]), { mode: "fixed", min: 18000, max: 18000 });
+  assert.deepEqual(parse(["17c"]), { mode: "fixed", min: 1020000, max: 1020000 });
+  assert.deepEqual(parse(["47s-67s"]), { mode: "range", min: 47000, max: 67000 });
+  assert.deepEqual(parse(["67c-88c"]), { mode: "range", min: 4020000, max: 5280000 });
+  assert.deepEqual(parse(["1c"]), { mode: "window", min: 12000, max: 60000 });
+});
+
+test("Devil auto timer rotates only when the developer has not set a manual timer", async () => {
+  const devil = require("../commands/devil");
+  let saved = {
+    devil: {
+      timerManual: false,
+      timer: { mode: "window", min: 12000, max: 60000 },
+      nextAutoRotationAt: 1
+    }
+  };
+  const ctx = {
+    loadData: async () => saved,
+    saveData: async value => { saved = value; }
+  };
+
+  assert.equal(await devil._internals.rotateAutoTimer(ctx), true);
+  assert.ok(saved.devil.nextAutoRotationAt > Date.now());
+  assert.equal(saved.devil.timerManual, false);
+  assert.equal(saved.devil.timer.mode, "window");
+  assert.ok(saved.devil.timer.min >= 12000);
+  assert.ok(saved.devil.timer.max > saved.devil.timer.min);
+
+  saved.devil.timerManual = true;
+  saved.devil.nextAutoRotationAt = 1;
+  const before = structuredClone(saved.devil.timer);
+  assert.equal(await devil._internals.rotateAutoTimer(ctx), false);
+  assert.deepEqual(saved.devil.timer, before);
+});
