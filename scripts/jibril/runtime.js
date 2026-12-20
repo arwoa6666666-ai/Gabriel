@@ -18,6 +18,7 @@ const APPSTATE_FILE = path.join(DATA_DIR, `appState${SUFFIX}.json`);
 const { normalizeData } = require("./JIBRIL/data-store");
 const { canExecuteCommand } = require("./JIBRIL/command-access");
 const stats = require("./JIBRIL/stats");
+const { readThread } = require("./JIBRIL/group-info");
 
 const startedAt = Date.now() - process.uptime() * 1000;
 const timers = Object.create(null);
@@ -96,6 +97,75 @@ async function run(name, { api, event, args, commandName }) {
   }
 }
 
+// حماية كنية حساب البوت في جميع المجموعات، مستقلة عن أمر nik الخاص بالأعضاء.
+const BOT_NICKNAME = "｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪";
+const NICK_GROUP_GAP_MS = 2000;
+const NICK_SWEEP_GAP_MS = 5 * 60 * 1000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+function botNicknameGuardEnabled() {
+  const config = readJson(path.join(DATA_DIR, "config.json"));
+  const session = config.SESSIONS?.[SESSION_ID] || {};
+  return session.BOT_NICK_GUARD_ENABLED !== false;
+}
+function apiCall(api, method, args, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
+    if (typeof api?.[method] !== "function") return reject(new Error("API method unavailable: " + method));
+    let settled = false;
+    const done = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      error ? reject(error) : resolve(value);
+    };
+    const timer = setTimeout(() => done(new Error("API timeout")), timeoutMs);
+    try {
+      const result = api[method](...args, done);
+      if (result && typeof result.then === "function") result.then(value => done(null, value), done);
+    } catch (error) { done(error); }
+  });
+}
+async function runBotNicknameSweep(api, botID) {
+  if (!botNicknameGuardEnabled()) return;
+  let list;
+  try { list = await apiCall(api, "getThreadList", [1000, null, ["INBOX"]], 45000); }
+  catch (error) { console.warn("[BOT NICK] تعذر جلب قائمة المجموعات:", error.message); return; }
+  const groups = (Array.isArray(list) ? list : []).filter(thread =>
+    thread && thread.threadID && (thread.isGroup === true ||
+      (Array.isArray(thread.participantIDs) && thread.participantIDs.length > 2))
+  );
+  console.log("[BOT NICK] فحص " + groups.length + " مجموعة.");
+  for (let index = 0; index < groups.length; index++) {
+    if (!botNicknameGuardEnabled()) break;
+    const threadID = String(groups[index].threadID);
+    try {
+      const { info } = await readThread(api, threadID);
+      if (!info) continue;
+      const nicknames = info.nicknames || info.customNicknames || {};
+      if (String(nicknames[botID] || "") !== BOT_NICKNAME) {
+        await apiCall(api, "changeNickname", [BOT_NICKNAME, threadID, String(botID)]);
+        console.log("[BOT NICK] تم تثبيت الكنية في مجموعة " + threadID);
+      }
+    } catch (error) {
+      console.warn("[BOT NICK] تعذر تحديث مجموعة " + threadID + ":", String(error?.message || error).slice(0, 160));
+    }
+    if (index < groups.length - 1) await sleep(NICK_GROUP_GAP_MS);
+  }
+}
+function startBotNicknameGuard(api, botID) {
+  let running = false;
+  const run = async () => {
+    if (running || !botNicknameGuardEnabled()) return;
+    running = true;
+    try { await runBotNicknameSweep(api, botID); }
+    catch (error) { console.warn("[BOT NICK] sweep failed:", error.message); }
+    finally { running = false; }
+  };
+  const initial = setTimeout(run, 5000);
+  initial.unref?.();
+  const interval = setInterval(run, NICK_SWEEP_GAP_MS);
+  interval.unref?.();
+}
+
 // استعادة الحمايات، مزامنة البادئة وملف الجلسة عند تسجيل الدخول.
 let started = false;
 async function start(api) {
@@ -118,6 +188,7 @@ async function start(api) {
   };
   beat();
   saveCookies();
+  startBotNicknameGuard(api, botID);
   setInterval(beat, 10000).unref();
   setInterval(saveCookies, 10 * 60 * 1000).unref();
   for (const name of ["nik", "nm", "atomic", "devil"]) {
