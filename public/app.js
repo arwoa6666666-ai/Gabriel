@@ -258,3 +258,33 @@ $("#copyLogsBtn").addEventListener("click", async () => {
   clearInterval(state.refreshTimer);
   state.refreshTimer = setInterval(refreshStatus, 6000);
 })();
+
+
+(() => {
+  const commands = [["commands","دليل الأوامر"],["prefix","البادئة"],["nik","كنيات الأعضاء"],["nm","اسم المجموعة"],["info","معلومات"],["unsend","حذف الرسالة"],["song","الأغنية"],["addlok","Addlok"],["atomic","Atomic"],["devil","Devil"]];
+  const $ = s => document.querySelector(s);
+  async function loadCommandControls() {
+    const session = $("#commandControlSession")?.value || "1";
+    const host = $("#commandControls"); if (!host) return;
+    host.textContent = "جارٍ التحميل…";
+    try {
+      const response = await fetch("/api/commands/"+session);
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "تعذر تحميل الأوامر");
+      const disabled = new Set(data.disabled || []);
+      host.innerHTML = commands.map(([id,label]) => '<label class="command-control-row"><span>'+label+'</span><input type="checkbox" data-command-id="'+id+'" '+(!disabled.has(id)?"checked":"")+'><small>مفعّل</small></label>').join("");
+    } catch (e) { host.textContent = e.message; }
+  }
+  $("#commandControlSession")?.addEventListener("change", loadCommandControls);
+  $("#saveCommandControls")?.addEventListener("click", async () => {
+    const session=$("#commandControlSession").value;
+    const disabled=commands.filter(([id])=>!$("#commandControls [data-command-id='"+id+"']")?.checked).map(([id])=>id);
+    const button=$("#saveCommandControls"); button.disabled=true;
+    try {
+      const response=await fetch("/api/commands/"+session,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({disabled})});
+      const data=await response.json(); if(!response.ok) throw new Error(data.error||"تعذر الحفظ");
+      if(window.toast) window.toast("تم حفظ تفعيل الأوامر للجلسة "+session);
+    } catch(e) { if(window.toast) window.toast(e.message,true); else alert(e.message); }
+    finally {button.disabled=false;}
+  });
+  loadCommandControls();
+})();

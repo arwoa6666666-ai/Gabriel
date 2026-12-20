@@ -617,6 +617,38 @@ async function handle(req, res) {
   }
 
 
+  const commandControlMatch = pathname.match(/^\/api\/commands\/([12])$/);
+  if (commandControlMatch) {
+    const id = commandControlMatch[1];
+    const configFile = path.join(DATA_DIR, "config.json");
+    const config = readJson(configFile, {});
+    config.SESSIONS = config.SESSIONS || {};
+    config.SESSIONS[id] = config.SESSIONS[id] || {};
+    if (req.method === "GET") return sendJson(res, 200, { disabled: Array.isArray(config.SESSIONS[id].DISABLED_COMMANDS) ? config.SESSIONS[id].DISABLED_COMMANDS : [] });
+    if (req.method === "POST") {
+      const body = await readBody(req);
+      const allowed = ["commands","prefix","nik","nm","info","unsend","song","addlok","atomic","devil"];
+      const disabled = [...new Set((Array.isArray(body.disabled) ? body.disabled : []).map(String).filter(name => allowed.includes(name)))];
+      config.SESSIONS[id].DISABLED_COMMANDS = disabled;
+      writeJsonAtomic(configFile, config);
+      pushLog(id, "panel", "تم تحديث تفعيل أوامر جبريل.");
+      return sendJson(res, 200, { ok: true, disabled });
+    }
+  }
+
+  const messengerCommandMatch = pathname.match(/^\/api\/messenger\/([12])\/command$/);
+  if (messengerCommandMatch && req.method === "POST") {
+    const id = messengerCommandMatch[1], body = await readBody(req);
+    const threadID = String(body.threadID || ""), commandText = String(body.command || "").trim();
+    if (!/^\\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
+    if (!commandText || commandText.length > 1200) return sendJson(res, 400, { error: "اكتب أمراً من 1 إلى 1200 حرف." });
+    const queueFile = path.join(DATA_DIR, `messenger-queue-${id}.json`);
+    const queue = readJson(queueFile, []);
+    queue.push({ id: crypto.randomUUID(), action: "command", threadID, command: commandText, createdAt: Date.now() });
+    writeJsonAtomic(queueFile, queue.slice(-30));
+    return sendJson(res, 202, { ok: true, queued: true });
+  }
+
   const messengerMatch = pathname.match(/^\/api\/messenger\/([12])\/(threads|requests|history|send)$/);
   if (messengerMatch) {
     const id = messengerMatch[1], action = messengerMatch[2];
