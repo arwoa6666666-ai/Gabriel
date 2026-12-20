@@ -281,14 +281,22 @@ async function sendLoop(room) {
   }
 
   room.sending = true;
+  let sendFailed = false;
   try {
-    await post(room, String(cfg.message));
+    const sent = await post(room, String(cfg.message));
+    sendFailed = !sent;
+  } catch (error) {
+    sendFailed = true;
+    console.error(`[DEVIL] تعذر الإرسال في ${room.tid}:`, errText(error));
   } finally {
     room.sending = false;
   }
 
   if (room.stopped || room.state !== "active") return;
-  room.timer = setTimeout(() => sendLoop(room), nextDelay(cfg.timer));
+  room.timer = setTimeout(
+    () => sendLoop(room),
+    sendFailed ? tuning.idleRetryMs : nextDelay(cfg.timer)
+  );
 }
 
 async function enterPause(room) {
@@ -592,11 +600,11 @@ module.exports.handleMessage = async (event, botID, runtime = {}) => {
       runtime.isDeveloper === true &&
       String(event?.senderID || event?.userID || "") === pending.senderID &&
       String(event?.messageReply?.messageID || "") === pending.messageID) {
-    pendingTimers.delete(tid);
     const timer = parseTimer([String(event?.body || "").trim()]);
     if (!timer) {
-      await sendMsg(runtime.api, "⚠️ صيغة غير صحيحة. أرسل مثل 4s-7s للثواني أو 4c-7c للدقائق، بالرد على رسالة الطلب.", tid);
+      await sendMsg(runtime.api, "⚠️ صيغة غير صحيحة. أرسل مثل 47s-67s للثواني أو 67c-88c للدقائق، بالرد على رسالة الطلب. ما زال الطلب مفتوحًا.", tid);
     } else {
+      pendingTimers.delete(tid);
       const data = (await pending.loadData()) || {};
       data.devil ||= {};
       data.devil.timer = timer;
