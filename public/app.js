@@ -218,7 +218,7 @@ async function openConfigModal(id) {
       };
       try {
         await api(`/api/sessions/${id}/config`, { method: "POST", body: JSON.stringify(payload) });
-        toast("تم حفظ إعدادات الجلسة. أعد تشغيلها لتطبيق التغييرات."); closeModal();
+        toast("تم حفظ إعدادات الجلسة وتطبيق خيار حماية الكنية دون إعادة تشغيل."); closeModal();
       } catch (error) { toast(error.message, true); }
     });
   } catch (error) { toast(error.message, true); }
