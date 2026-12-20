@@ -110,7 +110,25 @@ async function persistRoom(ctx, tid, enabled) {
   else delete saved[String(tid)];
 
   data.devil.rooms = saved;
+  if (!enabled) {
+    data.devil.roomStates ||= {};
+    delete data.devil.roomStates[String(tid)];
+  }
   await ctx.saveData(data);
+}
+
+async function persistRoomCheckpoint(room) {
+  if (!room || room.stopped) return;
+  const data = (await room.ctx.loadData()) || {};
+  data.devil ||= {};
+  data.devil.roomStates ||= {};
+  data.devil.roomStates[String(room.tid)] = {
+    state: room.state,
+    lastHuman: Number(room.lastHuman) || Date.now(),
+    pausedAt: Number(room.pausedAt) || 0,
+    nextSendAt: Number(room.nextSendAt) || 0
+  };
+  await room.ctx.saveData(data);
 }
 
 function parseDur(token) {
@@ -295,10 +313,12 @@ async function sendLoop(room) {
   }
 
   if (room.stopped || room.state !== "active") return;
-  room.timer = setTimeout(
-    () => sendLoop(room),
-    sendFailed ? tuning.idleRetryMs : nextDelay(cfg.timer)
+  const delay = sendFailed ? tuning.idleRetryMs : nextDelay(cfg.timer);
+  room.nextSendAt = Date.now() + delay;
+  await persistRoomCheckpoint(room).catch(error =>
+    console.error("[DEVIL] تعذر حفظ حالة الإرسال:", errText(error))
   );
+  room.timer = setTimeout(() => sendLoop(room), delay);
 }
 
 async function enterPause(room) {
@@ -307,6 +327,8 @@ async function enterPause(room) {
   clearTimeout(room.timer);
   room.state = "paused";
   room.pausedAt = Date.now();
+  room.nextSendAt = 0;
+  await persistRoomCheckpoint(room);
 
   const cfg = await getCfg(room.ctx);
   if (cfg.message) {
@@ -343,21 +365,23 @@ async function leaveRoom(room) {
   }
 }
 
-function startRoom(ctx, tid) {
+function startRoom(ctx, tid, restoredState = {}) {
   tid = String(tid);
   stopRoom(tid);
 
+  const restoredPhase = restoredState.state === "paused" ? "paused" : "active";
   const room = {
     ctx,
     api: ctx.api,
     tid,
-    state: "active",
+    state: restoredPhase,
     stopped: false,
     sending: false,
     timer: null,
     watch: null,
-    lastHuman: Date.now(),
-    pausedAt: 0,
+    lastHuman: Number(restoredState.lastHuman) > 0 ? Number(restoredState.lastHuman) : Date.now(),
+    pausedAt: restoredPhase === "paused" && Number(restoredState.pausedAt) > 0 ? Number(restoredState.pausedAt) : 0,
+    nextSendAt: Number(restoredState.nextSendAt) > 0 ? Number(restoredState.nextSendAt) : 0,
     botSentMessages: ctx.botSentMessages || []
   };
 
@@ -391,7 +415,11 @@ function startRoom(ctx, tid) {
     }
   };
 
-  sendLoop(room);
+  if (room.state === "active" && room.nextSendAt > Date.now()) {
+    room.timer = setTimeout(() => sendLoop(room), room.nextSendAt - Date.now());
+  } else if (room.state === "active") {
+    sendLoop(room);
+  }
   room.watch = setTimeout(tick, tuning.pollMs);
   return room;
 }
@@ -401,15 +429,18 @@ async function resumeAll(ctx) {
   const data = (await ctx.loadData()) || {};
   const cfg = data.devil || {};
   const savedRooms = cfg.rooms || {};
+  const roomStates = cfg.roomStates || {};
   let restored = 0;
 
-  for (const [tid, enabled] of Object.entries(savedRooms)) {
-    if (enabled !== true || !/^\d{5,25}$/.test(tid)) continue;
+  for (const [tid, entry] of Object.entries(savedRooms)) {
+    const enabled = entry === true || (entry && typeof entry === "object" && entry.enabled !== false);
+    if (!enabled || !/^\\d{5,25}$/.test(tid)) continue;
     if (rooms.has(tid)) continue;
 
-    startRoom(ctx, tid);
+    const checkpoint = roomStates[tid] || (entry && typeof entry === "object" ? entry : {});
+    startRoom(ctx, tid, checkpoint);
     restored++;
-    console.log(`[DEVIL] restored room ${tid}`);
+    console.log(`[DEVIL] restored room ${tid} (${checkpoint.state || "active"})`);
   }
 
   return restored;
@@ -630,11 +661,18 @@ module.exports.handleMessage = async (event, botID, runtime = {}) => {
   ) return;
 
   room.lastHuman = Date.now();
+  persistRoomCheckpoint(room).catch(error =>
+    console.error("[DEVIL] تعذر حفظ نشاط المجموعة:", errText(error))
+  );
 
   if (room.state === "paused") {
     room.state = "active";
     room.pausedAt = 0;
+    room.nextSendAt = 0;
     clearTimeout(room.timer);
+    persistRoomCheckpoint(room).catch(error =>
+      console.error("[DEVIL] تعذر حفظ استئناف المجموعة:", errText(error))
+    );
     console.log(`[DEVIL] ${tid}: استئناف بعد نشاط بشري`);
     sendLoop(room);
   }
