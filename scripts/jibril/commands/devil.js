@@ -247,10 +247,14 @@ function ensureAutoRotation(ctx) {
   rotateAutoTimer(ctx).catch(error => console.error("[DEVIL] تعذر تهيئة المؤقت التلقائي:", errText(error)));
 }
 
-async function post(room) {
-  const repeatedMessage = REPEAT_HEADER + "\n" + randomLetter() + "\n\n" + randomFooter();
+async function post(room, message) {
+  const repeatedMessage = `${REPEAT_HEADER}\n${String(message ?? "")}\n${randomLetter()}\n\n${randomFooter()}`;
   const info = await sendMsg(room.api, repeatedMessage, room.tid);
-  if (info?.messageID && Array.isArray(room.botSentMessages)) room.botSentMessages.push(info.messageID);
+
+  if (info?.messageID && Array.isArray(room.botSentMessages)) {
+    room.botSentMessages.push(info.messageID);
+  }
+
   return info;
 }
 
@@ -273,7 +277,7 @@ async function sendLoop(room) {
   const cfg = await getCfg(room.ctx);
   if (room.stopped || room.state !== "active") return;
 
-  if (!validTimer(cfg.timer)) {
+  if (!cfg.message || !validTimer(cfg.timer)) {
     room.timer = setTimeout(() => sendLoop(room), tuning.idleRetryMs);
     return;
   }
@@ -281,7 +285,7 @@ async function sendLoop(room) {
   room.sending = true;
   let sendFailed = false;
   try {
-    const sent = await post(room);
+    const sent = await post(room, String(cfg.message));
     sendFailed = !sent;
   } catch (error) {
     sendFailed = true;
@@ -305,10 +309,10 @@ async function enterPause(room) {
   room.pausedAt = Date.now();
 
   const cfg = await getCfg(room.ctx);
-  if (validTimer(cfg.timer)) {
+  if (cfg.message) {
     for (let i = 0; i < tuning.burstCount; i++) {
       if (room.stopped || room.state !== "paused") return;
-      await post(room);
+      await post(room, String(cfg.message));
       if (i < tuning.burstCount - 1) await sleep(tuning.burstGapMs);
     }
   }
@@ -438,7 +442,8 @@ module.exports = async (
 
   if (!rest.length && !event?.messageReply?.body) {
     return reply(
-      "😈 Devil — نظام الحروف العشوائية\n\n" +
+      "😈 Devil — تكرار رسائل ذكي\n\n" +
+      `• ${prefix}devil <الرسالة> — حفظ الرسالة\n` +
       `• ${prefix}devil مؤقت <الفاصل> — ضبط المؤقت\n` +
       `• ${prefix}devil room — تشغيل في المجموعة\n` +
       `• ${prefix}devil off — إيقاف هنا\n` +
@@ -460,6 +465,7 @@ module.exports = async (
       const prompt = await reply(
         "⏱ أرسل المؤقت بالرد على هذه الرسالة.\n" +
         "الثواني: 18s أو 47s-67s\n" +
+        "مثال: 12s-1m لاختيار فاصل عشوائي بين 12 ثانية ودقيقة\n" +
         "الدقائق: 17c أو 67c-88c\n" +
         "1c: النمط العشوائي القديم"
       );
@@ -478,7 +484,7 @@ module.exports = async (
     if (!timer) {
       return reply(
         "⚠️ صيغة غير صحيحة.\n" +
-        "أمثلة: 12s-1m | 18s | 17c | 47s-67s | 67c-88c | 1c"
+        "أمثلة: 18s | 17c | 12s-1m | 47s-67s | 67c-88c | 1c"
       );
     }
 
@@ -496,13 +502,14 @@ module.exports = async (
 
     const cfg = await getCfg(ctx);
     const missing = [];
+    if (!cfg.message) missing.push("الرسالة");
     if (!validTimer(cfg.timer)) missing.push("المؤقت");
 
     return reply(
       "😈 تم تفعيل Devil في هذه المجموعة.\n" +
       (missing.length
         ? `⚠️ ينقص إعداد: ${missing.join(" و")}. سيبدأ عند اكتماله.`
-        : `🔤 حرف إنجليزي عشوائي بكل إرسال\n⏱ المؤقت: ${describeTimer(cfg.timer)}`) +
+        : `📝 الرسالة: ${cfg.message}\n🔤 حرف إنجليزي عشوائي يُضاف لكل إرسال\n⏱ المؤقت: ${describeTimer(cfg.timer)}`) +
       "\n\nيراقب نشاط الأعضاء: 3 دقائق صمت ثم 3 رسائل، وبعدها توقف 16 دقيقة."
     );
   }
@@ -546,7 +553,8 @@ module.exports = async (
 
     return reply(
       "🌐 معلومات Devil\n\n" +
-      "🔤 النظام: حرف إنجليزي عشوائي بكل إرسال\n" +
+      `📝 الرسالة: ${d.message || "—"}\n` +
+      "🔤 حرف إنجليزي عشوائي يُضاف لكل إرسال\n" +
       `⏱ المؤقت: ${describeTimer(d.timer)}\n` +
       `🏠 هذه المجموعة: ${status}\n` +
       `📡 المجموعات النشطة: ${rooms.size}`
@@ -561,13 +569,32 @@ module.exports = async (
     await saveData(data);
     await rotateAutoTimer(ctx);
     return reply(
-      "🔄 تم تحديث نظام الحروف.\n" +
-      `1) ${prefix}devil مؤقت 12s-1m\n` +
+      "🔄 تم مسح الرسالة والمؤقت.\n" +
+      `1) ${prefix}devil <النص>\n` +
+      `2) ${prefix}devil مؤقت 30s\n` +
       "المجموعات النشطة ستنتظر الإعدادات الجديدة."
     );
   }
 
-  return reply("🔤 Devil يستخدم الآن حرفًا إنجليزيًا عشوائيًا A-Z في كل إرسال. اضبط الفاصل ثم فعّل room.");
+  let message = String(event?.body || "")
+    .replace(/^\s*\S+\s*/, "")
+    .trim();
+
+  if (["رساله", "رسالة", "msg", "message"].includes(key)) {
+    message = rest.slice(1).join(" ").trim();
+  }
+
+  if (!message && event?.messageReply?.body) {
+    message = String(event.messageReply.body).trim();
+  }
+
+  if (!message) {
+    return reply(`⚠️ اكتب الرسالة: ${prefix}devil <النص> — وسيُضاف حرف عشوائي لكل إرسال`);
+  }
+
+  d.message = message;
+  await saveData(data);
+  return reply(`✅ تم حفظ الرسالة الأصلية، وسيُضاف إليها حرف إنجليزي عشوائي بكل إرسال:\n${message}`);
 };
 
 module.exports.handleMessage = async (event, botID, runtime = {}) => {
