@@ -461,8 +461,9 @@ module.exports = async (
     if (!tokens.length) {
       const prompt = await reply(
         "⏱ أرسل المؤقت بالرد على هذه الرسالة.\n" +
-        "الثواني: 4s أو 4s-7s\\n" +
-        "الدقائق: 4c أو 4c-7c"
+        "الثواني: 18s أو 47s-67s\n" +
+        "الدقائق: 17c أو 67c-88c\n" +
+        "1c: النمط العشوائي القديم"
       );
       if (prompt?.messageID) {
         pendingTimers.set(tid, {
