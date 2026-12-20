@@ -63,6 +63,53 @@ function roundedRect(ctx, x, y, width, height, radius = 24) {
   ctx.closePath();
 }
 
+function drawAngel(ctx, cx, cy, scale = 1) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.shadowColor = "rgba(130,205,255,.55)";
+  ctx.shadowBlur = 24;
+  ctx.strokeStyle = "#b9e5ff";
+  ctx.fillStyle = "rgba(174,222,255,.22)";
+  ctx.lineWidth = 5;
+  // Halo
+  ctx.beginPath();
+  ctx.ellipse(0, -112, 42, 12, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // Wings
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    ctx.beginPath();
+    ctx.moveTo(-8, -58);
+    ctx.bezierCurveTo(-88, -122, -142, -88, -130, -12);
+    ctx.bezierCurveTo(-100, -35, -74, -18, -52, 4);
+    ctx.bezierCurveTo(-36, -22, -20, -40, -8, -58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-16 - i * 5, -48 + i * 13);
+      ctx.quadraticCurveTo(-76 - i * 9, -94 + i * 10, -116 + i * 6, -26 + i * 4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Head and robe
+  ctx.fillStyle = "#e8f6ff";
+  ctx.beginPath();
+  ctx.arc(0, -54, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(0, -34);
+  ctx.lineTo(-34, 45);
+  ctx.quadraticCurveTo(0, 62, 34, 45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawInfoCard(metrics, started, sessionId) {
   const canvas = createCanvas(1200, 720);
   const ctx = canvas.getContext("2d");
@@ -78,6 +125,8 @@ function drawInfoCard(metrics, started, sessionId) {
   glow.addColorStop(1, "rgba(73,177,255,0)");
   ctx.fillStyle = glow;
   ctx.fillRect(500, 0, 700, 500);
+
+  drawAngel(ctx, 1010, 190, 0.78);
 
   ctx.textAlign = "center";
   ctx.direction = "ltr";
