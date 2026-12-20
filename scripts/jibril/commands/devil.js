@@ -434,7 +434,7 @@ async function resumeAll(ctx) {
 
   for (const [tid, entry] of Object.entries(savedRooms)) {
     const enabled = entry === true || (entry && typeof entry === "object" && entry.enabled !== false);
-    if (!enabled || !/^\\d{5,25}$/.test(tid)) continue;
+    if (!enabled || !/^\d{5,25}$/.test(tid)) continue;
     if (rooms.has(tid)) continue;
 
     const checkpoint = roomStates[tid] || (entry && typeof entry === "object" ? entry : {});
