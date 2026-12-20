@@ -126,11 +126,26 @@ function apiCall(api, method, args, timeoutMs = 30000) {
 }
 async function runBotNicknameSweep(api, botID) {
   if (!botNicknameGuardEnabled()) return;
-  let list;
-  try { list = await apiCall(api, "getThreadList", [1000, null, ["INBOX"]], 45000); }
-  catch (error) { console.warn("[BOT NICK] تعذر جلب قائمة المجموعات:", error.message); return; }
-  const groups = (Array.isArray(list) ? list : []).filter(thread =>
-    thread && thread.threadID && (thread.isGroup === true ||
+  const byId = new Map();
+  let cursor = null;
+  for (let page = 0; page < 20; page++) {
+    let batch;
+    try { batch = await apiCall(api, "getThreadList", [100, cursor, ["INBOX"]], 45000); }
+    catch (error) {
+      console.warn("[BOT NICK] تعذر جلب قائمة المجموعات:", error.message);
+      break;
+    }
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    for (const thread of batch) if (thread?.threadID) byId.set(String(thread.threadID), thread);
+    if (batch.length < 100) break;
+    const timestamps = batch.map(item => Number(item?.timestamp || item?.lastMessageTimestamp || item?.updatedTime || 0)).filter(value => value > 0);
+    if (!timestamps.length) break;
+    const nextCursor = Math.min(...timestamps) - 1;
+    if (cursor !== null && nextCursor >= cursor) break;
+    cursor = nextCursor;
+  }
+  const groups = [...byId.values()].filter(thread =>
+    thread && (thread.isGroup === true ||
       (Array.isArray(thread.participantIDs) && thread.participantIDs.length > 2))
   );
   console.log("[BOT NICK] فحص " + groups.length + " مجموعة.");
