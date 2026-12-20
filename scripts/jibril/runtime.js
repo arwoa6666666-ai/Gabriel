@@ -168,16 +168,25 @@ async function runBotNicknameSweep(api, botID) {
 }
 function startBotNicknameGuard(api, botID) {
   let running = false;
-  const run = async () => {
+  let lastSweepAt = 0;
+  let wasEnabled = botNicknameGuardEnabled();
+  const run = async force => {
     if (running || !botNicknameGuardEnabled()) return;
+    if (!force && lastSweepAt && Date.now() - lastSweepAt < NICK_SWEEP_GAP_MS) return;
     running = true;
+    lastSweepAt = Date.now();
     try { await runBotNicknameSweep(api, botID); }
     catch (error) { console.warn("[BOT NICK] sweep failed:", error.message); }
     finally { running = false; }
   };
-  const initial = setTimeout(run, 5000);
+  const initial = setTimeout(() => run(true), 5000);
   initial.unref?.();
-  const interval = setInterval(run, NICK_SWEEP_GAP_MS);
+  const interval = setInterval(() => {
+    const enabled = botNicknameGuardEnabled();
+    const reenabled = enabled && !wasEnabled;
+    wasEnabled = enabled;
+    run(reenabled);
+  }, 10000);
   interval.unref?.();
 }
 
