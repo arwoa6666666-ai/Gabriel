@@ -41,7 +41,7 @@
   async function openThread(id,name) {
     selected=id;
     $("#messengerChatHead").innerHTML=`<div class="messenger-chat-avatar">✧</div><div><b>${esc(name)}</b><small>${esc(id)}</small></div>`;
-    $("#messengerMessage").disabled=false; $("#messengerSendForm button").disabled=false;
+    $("#messengerMessage").disabled=false; $("#messengerSendForm button").disabled=false; $("#messengerCommand").disabled=false; $("#messengerCommandForm button").disabled=false;
     renderItems((await request(`/api/messenger/${session()}/${folder}`)).items||[]);
     renderMessages([]);
     try { await request(`/api/messenger/${session()}/history`,{method:"POST",body:JSON.stringify({threadID:id})}); }
@@ -51,7 +51,7 @@
   async function changeFolder(next) {
     folder=next;
     document.querySelectorAll("[data-messenger-folder]").forEach(b=>b.classList.toggle("active",b.dataset.messengerFolder===folder));
-    selected=null; $("#messengerMessage").disabled=true; $("#messengerSendForm button").disabled=true;
+    selected=null; $("#messengerMessage").disabled=true; $("#messengerSendForm button").disabled=true; $("#messengerCommand").disabled=true; $("#messengerCommandForm button").disabled=true;
     $("#messengerChatHead").innerHTML='<div class="messenger-chat-avatar">✧</div><div><b>اختر محادثة</b><small>ستظهر الرسائل هنا</small></div>';
     $("#messengerMessages").innerHTML='<div class="empty-state">اختر محادثة أو مجموعة من القائمة.</div>';
     await refresh();
@@ -59,7 +59,7 @@
   document.querySelectorAll("[data-messenger-folder]").forEach(b=>b.addEventListener("click",()=>changeFolder(b.dataset.messengerFolder)));
   $("#messengerSession").addEventListener("change",()=>{selected=null;changeFolder(folder);});
   $("#messengerRefresh").addEventListener("click",refresh);
-  $("#messengerSendForm").addEventListener("submit",async e=>{
+  $("#messengerCommandForm").addEventListener("submit",async e=>{\n    e.preventDefault(); const command=$("#messengerCommand").value.trim(); if(!selected||!command)return;\n    const button=$("#messengerCommandForm button"); button.disabled=true;\n    try { await request(`/api/messenger/${session()}/command`,{method:"POST",body:JSON.stringify({threadID:selected,command})}); $("#messengerCommand").value=""; if(window.toast) window.toast("تم وضع الأمر في قائمة التنفيذ."); }\n    catch(error){ if(window.toast) window.toast(error.message,true); else alert(error.message); }\n    finally {button.disabled=false;}\n  });\n  $("#messengerSendForm").addEventListener("submit",async e=>{
     e.preventDefault(); const text=$("#messengerMessage").value.trim(); if(!selected||!text)return;
     const button=$("#messengerSendForm button"); button.disabled=true;
     try { await request(`/api/messenger/${session()}/send`,{method:"POST",body:JSON.stringify({threadID:selected,text})}); $("#messengerMessage").value=""; setTimeout(refresh,1800); }
