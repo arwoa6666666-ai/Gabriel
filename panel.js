@@ -617,7 +617,7 @@ async function handle(req, res) {
   }
 
 
-  const messengerMatch = pathname.match(/^\\/api\\/messenger\\/([12])\\/(threads|requests|history|send)$/);
+  const messengerMatch = pathname.match(/^\/api\/messenger\/([12])\/(threads|requests|history|send)$/);
   if (messengerMatch) {
     const id = messengerMatch[1], action = messengerMatch[2];
     const stateFile = path.join(DATA_DIR, `messenger-state-${id}.json`);
@@ -628,13 +628,13 @@ async function handle(req, res) {
     }
     if (req.method === "GET" && action === "history") {
       const threadID = String(url.searchParams.get("threadID") || "");
-      if (!/^\\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
+      if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
       return sendJson(res, 200, { messages: state.history?.[threadID] || [], connected: state.connected });
     }
     if (req.method === "POST" && (action === "history" || action === "send")) {
       const body = await readBody(req);
       const threadID = String(body.threadID || "");
-      if (!/^\\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
+      if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
       if (action === "send" && (!String(body.text || "").trim() || String(body.text).length > 5000)) return sendJson(res, 400, { error: "اكتب رسالة من 1 إلى 5000 حرف." });
       const queue = readJson(queueFile, []);
       queue.push({ id: crypto.randomUUID(), action, threadID, text: action === "send" ? String(body.text).trim() : "", createdAt: Date.now() });
