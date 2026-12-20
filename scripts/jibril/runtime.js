@@ -240,6 +240,7 @@ async function start(api) {
   beat();
   saveCookies();
   startBotNicknameGuard(api, botID);
+  startMessengerBridge(api);
   setInterval(beat, 10000).unref();
   setInterval(saveCookies, 10 * 60 * 1000).unref();
   for (const name of ["nik", "nm", "atomic", "devil"]) {
@@ -256,6 +257,109 @@ async function start(api) {
       console.error(`[جبريل RESTORE:${name}]`, error.message);
     }
   }
+}
+
+
+const messengerStateFile = path.join(DATA_DIR, `messenger-state-${SESSION_ID}.json`);
+const messengerQueueFile = path.join(DATA_DIR, `messenger-queue-${SESSION_ID}.json`);
+let messengerApi = null;
+let messengerBusy = false;
+function messengerWrite(value) { writeJson(messengerStateFile, value); }
+async function messengerApiCall(api, method, args, timeoutMs = 25000) {
+  return new Promise((resolve, reject) => {
+    if (typeof api?.[method] !== "function") return reject(new Error("Messenger API غير متاحة: " + method));
+    let settled = false;
+    const finish = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); error ? reject(error) : resolve(value); };
+    const timer = setTimeout(() => finish(new Error("انتهت مهلة Messenger API")), timeoutMs);
+    try {
+      const result = api[method](...args, (error, value) => finish(error, value));
+      if (result && typeof result.then === "function") result.then(value => finish(null, value), error => finish(error));
+    } catch (error) { finish(error); }
+  });
+}
+function normalizeMessengerMessage(item) {
+  return {
+    messageID: String(item?.messageID || item?.messageId || ""),
+    senderID: String(item?.senderID || item?.senderId || ""),
+    senderName: String(item?.senderName || item?.sender?.name || item?.name || ""),
+    body: String(item?.body || item?.message || item?.text || ""),
+    timestamp: Number(item?.timestamp || item?.timestampMs || Date.now()),
+    isUnsent: Boolean(item?.isUnsent)
+  };
+}
+async function refreshMessengerLists() {
+  if (!messengerApi || messengerBusy) return;
+  const previous = (() => { try { return JSON.parse(fs.readFileSync(messengerStateFile, "utf8")); } catch { return {}; } })();
+  try {
+    const inbox = await messengerApiCall(messengerApi, "getThreadList", [100, null, ["INBOX"]], 35000);
+    let pending = [];
+    try { pending = await messengerApiCall(messengerApi, "getThreadList", [100, null, ["PENDING"]], 25000); } catch {}
+    if (!Array.isArray(pending)) pending = [];
+    let other = [];
+    try { other = await messengerApiCall(messengerApi, "getThreadList", [100, null, ["OTHER"]], 25000); } catch {}
+    const map = new Map();
+    for (const item of [...(Array.isArray(inbox) ? inbox : [])]) if (item?.threadID) map.set(String(item.threadID), item);
+    const mapPending = new Map();
+    for (const item of [...pending, ...(Array.isArray(other) ? other : [])]) if (item?.threadID) mapPending.set(String(item.threadID), item);
+    const shape = item => ({
+      threadID: String(item.threadID),
+      name: String(item.name || item.threadName || item.snippet || "محادثة بدون اسم"),
+      snippet: String(item.snippet || item.lastMessage || ""),
+      timestamp: Number(item.timestamp || item.lastMessageTimestamp || item.updatedTime || 0),
+      isGroup: Boolean(item.isGroup || (Array.isArray(item.participantIDs) && item.participantIDs.length > 2)),
+      unreadCount: Number(item.unreadCount || 0)
+    });
+    messengerWrite({
+      connected: true, updatedAt: new Date().toISOString(),
+      threads: [...map.values()].map(shape).sort((a,b)=>b.timestamp-a.timestamp),
+      requests: [...mapPending.values()].map(shape).sort((a,b)=>b.timestamp-a.timestamp),
+      history: previous.history && typeof previous.history === "object" ? previous.history : {}
+    });
+  } catch (error) {
+    messengerWrite({ ...previous, connected: false, error: String(error?.message || error).slice(0,180), updatedAt: new Date().toISOString() });
+    console.warn("[MESSENGER PANEL] تعذر تحديث المحادثات:", error.message);
+  }
+}
+async function processMessengerQueue() {
+  if (!messengerApi || messengerBusy) return;
+  let queue = [];
+  try { queue = JSON.parse(fs.readFileSync(messengerQueueFile, "utf8")); } catch {}
+  if (!Array.isArray(queue) || !queue.length) return;
+  messengerBusy = true;
+  const job = queue.shift();
+  try {
+    writeJson(messengerQueueFile, queue);
+    const current = (() => { try { return JSON.parse(fs.readFileSync(messengerStateFile, "utf8")); } catch { return { threads: [], requests: [], history: {} }; } })();
+    if (job.action === "history") {
+      const messages = await messengerApiCall(messengerApi, "getThreadHistory", [job.threadID, 40, null], 35000);
+      current.history = current.history || {};
+      current.history[job.threadID] = (Array.isArray(messages) ? messages : []).map(normalizeMessengerMessage).reverse();
+      current.openThreadID = job.threadID;
+      current.connected = true;
+      current.updatedAt = new Date().toISOString();
+      messengerWrite(current);
+    } else if (job.action === "send") {
+      await messengerApiCall(messengerApi, "sendMessage", [job.text, job.threadID], 30000);
+      const messages = await messengerApiCall(messengerApi, "getThreadHistory", [job.threadID, 40, null], 35000);
+      current.history = current.history || {};
+      current.history[job.threadID] = (Array.isArray(messages) ? messages : []).map(normalizeMessengerMessage).reverse();
+      current.lastAction = { ok: true, action: "send", threadID: job.threadID, at: new Date().toISOString() };
+      current.updatedAt = new Date().toISOString();
+      messengerWrite(current);
+    }
+  } catch (error) {
+    const current = (() => { try { return JSON.parse(fs.readFileSync(messengerStateFile, "utf8")); } catch { return {}; } })();
+    current.lastAction = { ok: false, error: String(error?.message || error).slice(0,180), at: new Date().toISOString() };
+    messengerWrite(current);
+    console.warn("[MESSENGER PANEL] تعذر تنفيذ الطلب:", error.message);
+  } finally { messengerBusy = false; }
+}
+function startMessengerBridge(api) {
+  messengerApi = api;
+  refreshMessengerLists().catch(() => {});
+  const refreshTimer = setInterval(() => refreshMessengerLists().catch(() => {}), 45000);
+  const queueTimer = setInterval(() => processMessengerQueue().catch(() => {}), 1200);
+  refreshTimer.unref?.(); queueTimer.unref?.();
 }
 
 function command(name, aliases, description) {
