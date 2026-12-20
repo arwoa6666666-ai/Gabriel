@@ -17,6 +17,8 @@ const tuning = {
 const UNIT_MS = { s: 1000, c: 60000, d: 60000, m: 60000 };
 const CALL_TIMEOUT = 30000;
 
+const REPEAT_HEADER = "𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆";
+
 const norm = s => String(s || "").trim().toLowerCase()
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
 
@@ -183,7 +185,8 @@ function nextDelay(timer) {
 }
 
 async function post(room, message) {
-  const info = await sendMsg(room.api, message, room.tid);
+  const repeatedMessage = `${REPEAT_HEADER}\n${String(message ?? "")}`;
+  const info = await sendMsg(room.api, repeatedMessage, room.tid);
 
   if (info?.messageID && Array.isArray(room.botSentMessages)) {
     room.botSentMessages.push(info.messageID);
