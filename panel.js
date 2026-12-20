@@ -288,7 +288,10 @@ function getSessionConfig(id) {
   return {
     botName: "جبريل",
     developerName: "جبريل",
-    developerIds: [...new Set(ids.map(String).filter(value => /^[0-9]{5,25}$/.test(value)))]
+    developerIds: [...new Set(ids.map(String).filter(value => /^[0-9]{5,25}$/.test(value)))],
+    botNicknameGuardEnabled: session.BOT_NICK_GUARD_ENABLED !== false,
+    botNickname: "｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪",
+    botNicknameGroupGapMs: 2000
   };
 }
 
@@ -307,7 +310,8 @@ function saveSessionConfig(id, body) {
     BOT_NAME: "جبريل",
     DEV_NAME: "جبريل",
     DEV_IDS: developerIds,
-    DEV_ID: developerIds[0] || ""
+    DEV_ID: developerIds[0] || "",
+    BOT_NICK_GUARD_ENABLED: body.botNicknameGuardEnabled !== false
   });
   config.SESSIONS[id] = current;
   writeJsonAtomic(configFile, config);
@@ -493,15 +497,32 @@ function isSameOrigin(req) {
 }
 
 
+const writeRateBuckets = new Map();
+function allowWriteRequest(req) {
+  const key = String(req.socket?.remoteAddress || "unknown").slice(0, 100);
+  const now = Date.now();
+  const bucket = writeRateBuckets.get(key) || { start: now, count: 0 };
+  if (now - bucket.start >= 60000) { bucket.start = now; bucket.count = 0; }
+  bucket.count++;
+  writeRateBuckets.set(key, bucket);
+  if (writeRateBuckets.size > 2000) {
+    for (const [ip, item] of writeRateBuckets) if (now - item.start > 120000) writeRateBuckets.delete(ip);
+  }
+  return bucket.count <= 30;
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
   const pathname = decodeURIComponent(url.pathname);
   if (pathname === "/health") return sendJson(res, 200, { ok: true, service: "jibril-panel", uptimeSeconds: Math.floor(process.uptime()) });
   if (!pathname.startsWith("/api/")) return serveStatic(req, res, pathname);
 
-  // اللوحة تعمل دون كلمة مرور كما طلب المستخدم. كل طلب تعديل يجب أن يأتي من نفس المصدر.
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !isSameOrigin(req)) {
+  // تقليل مخاطر CSRF: كل تعديل يتطلب Origin مطابقاً للمضيف الحالي.
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && (!req.headers.origin || !isSameOrigin(req))) {
     return sendJson(res, 403, { error: "مصدر الطلب غير مسموح." });
+  }
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !allowWriteRequest(req)) {
+    return sendJson(res, 429, { error: "طلبات التعديل كثيرة. انتظر دقيقة ثم حاول مجدداً." });
   }
 
   if (pathname === "/api/status" && req.method === "GET") {
