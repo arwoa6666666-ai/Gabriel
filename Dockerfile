@@ -29,7 +29,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+RUN npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
+    && npm ci --omit=dev --no-audit --no-fund
 
 COPY . .
 RUN mkdir -p /data && chown -R node:node /app /data
