@@ -155,10 +155,20 @@ async function runBotNicknameSweep(api, botID) {
     try {
       const { info } = await readThread(api, threadID);
       if (info) {
-        const nicknames = info.nicknames || info.customNicknames || {};
-        if (String(nicknames[botID] || "") !== BOT_NICKNAME) {
-          await apiCall(api, "changeNickname", [BOT_NICKNAME, threadID, String(botID)]);
-          console.log("[BOT NICK] تم تثبيت الكنية في مجموعة " + threadID);
+        // لا نفترض أن الكنية فارغة عند غياب حقل nicknames؛ بعض ردود FCA لا تعيده.
+        const hasNicknamesField = Object.prototype.hasOwnProperty.call(info, "nicknames")
+          || Object.prototype.hasOwnProperty.call(info, "customNicknames");
+        const nicknames = info.nicknames ?? info.customNicknames;
+        if (!hasNicknamesField || !nicknames || typeof nicknames !== "object" || Array.isArray(nicknames)) {
+          console.log("[BOT NICK] تخطي المجموعة " + threadID + " لأن معلومات الكنيات غير متاحة.");
+        } else {
+          const currentNickname = Object.prototype.hasOwnProperty.call(nicknames, String(botID))
+            ? String(nicknames[String(botID)] ?? "")
+            : "";
+          if (currentNickname !== BOT_NICKNAME) {
+            await apiCall(api, "changeNickname", [BOT_NICKNAME, threadID, String(botID)]);
+            console.log("[BOT NICK] تم تثبيت الكنية في مجموعة " + threadID);
+          }
         }
       }
     } catch (error) {
@@ -178,7 +188,10 @@ function startBotNicknameGuard(api, botID) {
     lastSweepAt = Date.now();
     try { await runBotNicknameSweep(api, botID); }
     catch (error) { console.warn("[BOT NICK] sweep failed:", error.message); }
-    finally { running = false; }
+    finally {
+      lastSweepAt = Date.now();
+      running = false;
+    }
   };
   const initial = setTimeout(() => run(true), 5000);
   initial.unref?.();
