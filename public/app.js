@@ -224,7 +224,9 @@ async function openConfigModal(id) {
   } catch (error) { toast(error.message, true); }
 }
 
-$$("[data-log-session]").forEach(button => button.addEventListener("click", () => {
+$("#botNickSettingsBtn").addEventListener("click", () => openConfigModal("1"));
+
+$("[data-log-session]").forEach(button => button.addEventListener("click", () => {
   state.activeLogSession = button.dataset.logSession;
   $$("[data-log-session]").forEach(item => item.classList.toggle("active", item === button));
   loadLogs(state.activeLogSession);
