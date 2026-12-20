@@ -620,7 +620,7 @@ async function handle(req, res) {
   const commandControlMatch = pathname.match(/^\/api\/commands\/([12])$/);
   if (commandControlMatch) {
     const id = commandControlMatch[1];
-    const configFile = path.join(DATA_DIR, `config${id === "1" ? "" : id}.json`);
+    const configFile = path.join(DATA_DIR, "config.json");
     const config = readJson(configFile, {});
     config.SESSIONS = config.SESSIONS || {};
     config.SESSIONS[id] = config.SESSIONS[id] || {};
