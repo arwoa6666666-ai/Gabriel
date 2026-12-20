@@ -178,6 +178,12 @@ test("Devil timer parser handles seconds, minute values, ranges and legacy rando
   assert.deepEqual(parse(["47s-67s"]), { mode: "range", min: 47000, max: 67000 });
   assert.deepEqual(parse(["67c-88c"]), { mode: "range", min: 4020000, max: 5280000 });
   assert.deepEqual(parse(["1c"]), { mode: "window", min: 12000, max: 60000 });
+  assert.deepEqual(parse(["عشوائي", "1c"]), { mode: "window", min: 12000, max: 60000 });
+  for (let i = 0; i < 30; i++) {
+    const delay = devil._internals.nextDelay(parse(["1c"]));
+    assert.ok(delay >= 12000 && delay <= 60000, `unexpected 1c delay: ${delay}`);
+    assert.equal(delay % 1000, 0);
+  }
 });
 
 test("Devil auto timer rotates only when the developer has not set a manual timer", async () => {
