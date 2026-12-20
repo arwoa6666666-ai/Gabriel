@@ -452,7 +452,7 @@ module.exports = async (
     const tokens = rest.slice(1);
     if (!tokens.length) {
       const prompt = await reply(
-        "⏱ أرسل المؤقت بالرد على هذه الرسالة.\\n" +
+        "⏱ أرسل المؤقت بالرد على هذه الرسالة.\n" +
         "الثواني: 4s أو 4s-7s\\n" +
         "الدقائق: 4c أو 4c-7c"
       );
