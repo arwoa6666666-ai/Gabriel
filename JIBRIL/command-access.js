@@ -11,7 +11,8 @@ const COMMAND_ALIASES = new Map([
   ["uptime", "uptime"], ["ابتايم", "uptime"], ["تشغيل", "uptime"],
   ["unsend", "unsend"], ["delete", "unsend"],
   ["addlok", "addlok"],
-  ["atomic", "atomic"], ["اتوميك", "atomic"], ["اتومك", "atomic"]
+  ["atomic", "atomic"], ["اتوميك", "atomic"], ["اتومك", "atomic"],
+  ["admin", "admin"], ["ادارة", "admin"], ["إدارة", "admin"]
 ]);
 
 function canonicalCommand(value) {
