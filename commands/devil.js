@@ -16,7 +16,6 @@ const tuning = {
 };
 
 const UNIT_MS = { s: 1000, d: 60 * 1000, m: 60 * 1000, c: 60 * 1000 };
-const CALL_TIMEOUT = 30000;
 
 // القروبات الشغالة: threadID -> room
 const rooms = new Map();
@@ -230,25 +229,12 @@ async function sendLoop(room) {
   room.timer = setTimeout(() => sendLoop(room), delay);
 }
 
-// عند بلوغ مهلة الصمت نوقف الإرسال ثم نخرج في دورة المراقبة التالية
+// عند بلوغ مهلة الصمت نوقف الإرسال مؤقتًا، ولا نغادر المجموعة تلقائيًا.
 async function enterPause(room) {
   clearTimeout(room.timer);
   room.state = "paused";
   room.pausedAt = Date.now();
-  console.log(`[DEVIL] ${room.tid}: لم يصل رد لمدة 16 دقيقة؛ سيخرج في فحص المراقبة التالي`);
-}
-
-async function leaveRoom(room) {
-  const { ctx, tid } = room;
-  stopRoom(tid);
-  try { await persistRoom(ctx, tid, false); } catch {}
-
-  try {
-    await callApi(ctx.api, "removeUserFromGroup", [String(ctx.BOT_ID), String(tid)]);
-    console.log(`[DEVIL] ${tid}: خرج من القروب لعدم وجود رد بشري`);
-  } catch (e) {
-    console.log(`[DEVIL] ${tid}: تعذر الخروج من القروب:`, errText(e));
-  }
+  console.log(`[DEVIL] ${room.tid}: توقف مؤقت بسبب الصمت؛ ينتظر عودة نشاط الأعضاء`);
 }
 
 function stopRoom(tid) {
@@ -285,7 +271,7 @@ function startRoom(ctx, tid) {
     try {
       const ts = await latestHumanTs(room);
       if (room.stopped) return;
-      // لا نخرج من القروب إذا تعذر جلب السجل؛ ننتظر فحصاً ناجحاً.
+      // عند تعذر جلب السجل ننتظر فحصاً ناجحاً دون أي إجراء مغادرة.
       if (ts !== null) {
         if (!room.historyInitialized) {
           room.lastHuman = ts || Date.now();
@@ -303,8 +289,6 @@ function startRoom(ctx, tid) {
         const now = Date.now();
         if (room.state === "active" && now - room.lastHuman >= tuning.silenceMs) {
           await enterPause(room);
-        } else if (room.state === "paused" && room.pausedAt) {
-          return leaveRoom(room);
         }
       }
     } catch (e) {
