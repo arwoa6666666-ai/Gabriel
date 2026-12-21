@@ -636,20 +636,42 @@ async function handle(req, res) {
     }
   }
 
+  const messengerManagedMatch = pathname.match(/^\/api\/messenger\/([12])\/managed$/);
+  if (messengerManagedMatch && req.method === "POST") {
+    const id = messengerManagedMatch[1], body = await readBody(req), threadID = String(body.threadID || "");
+    if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
+    const stateFile = path.join(DATA_DIR, `messenger-state-${id}.json`);
+    const state = readJson(stateFile, { threads: [], requests: [], history: {}, managedThreads: [] });
+    const managed = new Set(Array.isArray(state.managedThreads) ? state.managedThreads.map(String) : []);
+    if (body.enabled === true) managed.add(threadID); else managed.delete(threadID);
+    state.managedThreads = [...managed].slice(-500); writeJsonAtomic(stateFile, state);
+    return sendJson(res, 200, { ok: true, enabled: managed.has(threadID), managedThreads: state.managedThreads });
+  }
   const messengerCommandMatch = pathname.match(/^\/api\/messenger\/([12])\/command$/);
   if (messengerCommandMatch && req.method === "POST") {
-    const id = messengerCommandMatch[1], body = await readBody(req);
-    const threadID = String(body.threadID || ""), commandText = String(body.command || "").trim();
+    const id = messengerCommandMatch[1], body = await readBody(req), threadID = String(body.threadID || ""), commandText = String(body.command || "").trim();
     if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
     if (!commandText || commandText.length > 1200) return sendJson(res, 400, { error: "اكتب أمراً من 1 إلى 1200 حرف." });
-    const queueFile = path.join(DATA_DIR, `messenger-queue-${id}.json`);
-    const queue = readJson(queueFile, []);
+    const state = readJson(path.join(DATA_DIR, `messenger-state-${id}.json`), {});
+    if (!(Array.isArray(state.managedThreads) ? state.managedThreads : []).map(String).includes(threadID)) return sendJson(res, 403, { error: "فعّل أوامر جبريل لهذه المحادثة من قسم الإدارة أولاً." });
+    const queueFile = path.join(DATA_DIR, `messenger-queue-${id}.json`), queue = readJson(queueFile, []);
     queue.push({ id: crypto.randomUUID(), action: "command", threadID, command: commandText, createdAt: Date.now() });
-    writeJsonAtomic(queueFile, queue.slice(-30));
-    return sendJson(res, 202, { ok: true, queued: true });
+    writeJsonAtomic(queueFile, queue.slice(-30)); return sendJson(res, 202, { ok: true, queued: true });
   }
-
-  const messengerMatch = pathname.match(/^\/api\/messenger\/([12])\/(threads|requests|history|send)$/);
+  const messengerMatch = pathname.match(/^\/api\/messenger\/([12])\/(threads|groups|private|requests|history|send|scan)$/);
+  if (messengerMatch) {
+    const id = messengerMatch[1], action = messengerMatch[2];
+    const stateFile = path.join(DATA_DIR, `messenger-state-${id}.json`), queueFile = path.join(DATA_DIR, `messenger-queue-${id}.json`);
+    const state = readJson(stateFile, { threads: [], groups: [], privateThreads: [], requests: [], history: {}, updatedAt: null, connected: false });
+    if (req.method === "GET" && ["threads","groups","private","requests"].includes(action)) {
+      const items = action === "requests" ? state.requests : action === "groups" ? state.groups : action === "private" ? state.privateThreads : state.threads;
+      return sendJson(res, 200, { items: Array.isArray(items) ? items : [], managedThreads: state.managedThreads || [], connected: state.connected, updatedAt: state.updatedAt, lastAction: state.lastAction || null });
+    }
+    if (req.method === "GET" && action === "scan") {
+      const threadID = String(url.searchParams.get("threadID") || "");
+      if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
+      return sendJson(res, 200, { result: state.scans?.[threadID] || null, connected: state.connected });
+    }
   if (messengerMatch) {
     const id = messengerMatch[1], action = messengerMatch[2];
     const stateFile = path.join(DATA_DIR, `messenger-state-${id}.json`);
@@ -663,7 +685,7 @@ async function handle(req, res) {
       if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
       return sendJson(res, 200, { messages: state.history?.[threadID] || [], connected: state.connected });
     }
-    if (req.method === "POST" && (action === "history" || action === "send")) {
+    if (req.method === "POST" && ["history", "send", "scan"].includes(action)) {
       const body = await readBody(req);
       const threadID = String(body.threadID || "");
       if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
