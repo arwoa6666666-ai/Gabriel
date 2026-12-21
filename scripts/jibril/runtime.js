@@ -359,7 +359,7 @@ async function processMessengerQueue() {
         args: parts,
         commandName: requested
       });
-      current.lastAction = { ok: true, action: "command", threadID: job.threadID, command: name, at: new Date().toISOString() };
+      current.lastAction = { ok: true, action: "command", jobId: String(job.id || ""), threadID: String(job.threadID), command: name, at: new Date().toISOString() };
       current.updatedAt = new Date().toISOString();
       messengerWrite(current);
     } else if (job.action === "send") {
@@ -373,7 +373,7 @@ async function processMessengerQueue() {
     }
   } catch (error) {
     const current = (() => { try { return JSON.parse(fs.readFileSync(messengerStateFile, "utf8")); } catch { return {}; } })();
-    current.lastAction = { ok: false, error: String(error?.message || error).slice(0,180), at: new Date().toISOString() };
+    current.lastAction = { ok: false, action: String(job?.action || "unknown"), jobId: String(job?.id || ""), threadID: String(job?.threadID || ""), error: String(error?.message || error).slice(0,180), at: new Date().toISOString() };
     messengerWrite(current);
     console.warn("[MESSENGER PANEL] تعذر تنفيذ الطلب:", error.message);
   } finally { messengerBusy = false; }
