@@ -168,8 +168,9 @@ function parseTimer(tokens) {
   }
 
   const value = values[0];
-  // 1c يعني فاصلاً عشوائياً جديداً بعد كل إرسال بين 12 ثانية ودقيقة؛ بقية قيم c مدد دقائق ثابتة.
-  const mode = force || (value.unit === "s" || (value.unit === "c" && value.ms !== 60000) ? "fixed" : "window");
+  // كل قيمة بالدقائق (c) تحدد الحد الأعلى لنافذة عشوائية تبدأ من 12 ثانية.
+  // قيم الثواني المفردة تبقى ثابتة، وصيغ المدى تبقى عشوائية كما هي.
+  const mode = value.unit === "c" ? "window" : (force || "fixed");
 
   if (mode === "fixed") {
     const ms = Math.max(tuning.minDelayMs, value.ms);
