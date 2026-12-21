@@ -9,7 +9,7 @@ const DETAILS = [
   ["prefix", "prefix", "تغيير بادئة الأوامر"],
   ["uptime", "ابتايم", "عرض مدة التشغيل والموارد"],
   ["unsend", "delete", "حذف رسالة البوت بالرد عليها"],
-  ["addlok", "addlok", "حفظ حسابات وإضافتها إلى القروب بطلب المطور"]
+  ["addlok", "addlok", "حفظ حسابات وإضافتها إلى القروب بطلب المطور"],\n  ["admin", "ادارة", "إدارة Messenger: المجموعات والخاص وطلبات المراسلة وفحص المعرفات"]
 ];
 
 module.exports = async (api, event, args, startTime, loadData, saveData, timers, config, host, sent, botID, builtins, customs, commands, access = {}) => {
