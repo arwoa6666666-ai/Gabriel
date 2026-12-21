@@ -122,7 +122,7 @@ function parseTimer(tokens) {
   }
 
   const v = vals[0];
-  const mode = force || (v.unit === "s" ? "fixed" : "window");
+  const mode = v.unit === "s" ? (force || "fixed") : "window";
 
   if (mode === "fixed") {
     const ms = Math.max(floor, v.ms);
@@ -140,12 +140,16 @@ function describeTimer(t) {
   return `عشوائي بين ${fmtMs(t.min)} و${fmtMs(t.max)}`;
 }
 
-function nextDelay(t) {
+function nextDelay(t, previous = null) {
   if (!t) return tuning.idleRetryMs;
   // ثواني كاملة مختلفة في كل مرة (مثل 12 ثم 44 ثم 17)
   const raw = t.min + Math.random() * (t.max - t.min);
   const whole = Math.round(raw / 1000) * 1000;
-  return Math.min(t.max, Math.max(t.min, whole));
+  let delay = Math.min(t.max, Math.max(t.min, whole));
+  if (previous === delay && t.max - t.min >= 1000) {
+    delay = delay + 1000 <= t.max ? delay + 1000 : delay - 1000;
+  }
+  return delay;
 }
 
 // ---------------------------------------------------------------------
@@ -215,7 +219,9 @@ async function sendLoop(room) {
   await post(room, cfg.message);
   if (room.stopped || room.state !== "active") return;
 
-  room.timer = setTimeout(() => sendLoop(room), nextDelay(cfg.timer));
+  const delay = nextDelay(cfg.timer, room.lastDelayMs);
+  room.lastDelayMs = delay;
+  room.timer = setTimeout(() => sendLoop(room), delay);
 }
 
 // عند بلوغ مهلة الصمت نوقف الإرسال ثم نخرج في دورة المراقبة التالية
@@ -263,6 +269,7 @@ function startRoom(ctx, tid) {
     lastHuman: Date.now(),
     historyInitialized: false,
     pausedAt: 0,
+    lastDelayMs: null,
   };
   rooms.set(tid, room);
 
@@ -394,7 +401,7 @@ module.exports = async (
         "• 56s  ثابت كل 56 ثانية\n" +
         "• 1d أو 1c   عشوائي من 12 إلى 60 ثانية؛ وكل مدة بالدقائق تبدأ من 12 ثانية\n" +
         "• 25s 48s  أو  5d 7d   عشوائي بين الرقمين\n" +
-        "• ثابت 1d  /  عشوائي 56s"
+        "• أي مدة بالدقائق (1c أو 1d أو 2c) تبدأ عشوائياً من 12 ثانية إلى حدّ المدة"
     );
   }
 
