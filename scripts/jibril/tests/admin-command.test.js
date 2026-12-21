@@ -9,6 +9,7 @@ test("admin menu exposes six numbered sections and return option", () => {
 });
 test("ID scanner accepts only numeric IDs between 5 and 30 digits", () => {
   assert.equal(admin.validId("61597876610881"), true);
+  assert.equal(admin.validId("61597643345330"), true);
   assert.equal(admin.validId("100001704472413"), true);
   assert.equal(admin.validId("1234"), false);
   assert.equal(admin.validId("12345abc"), false);
