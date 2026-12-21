@@ -59,7 +59,14 @@
   document.querySelectorAll("[data-messenger-folder]").forEach(b=>b.addEventListener("click",()=>changeFolder(b.dataset.messengerFolder)));
   $("#messengerSession").addEventListener("change",()=>{selected=null;changeFolder(folder);});
   $("#messengerRefresh").addEventListener("click",refresh);
-  $("#messengerCommandForm").addEventListener("submit",async e=>{\n    e.preventDefault(); const command=$("#messengerCommand").value.trim(); if(!selected||!command)return;\n    const button=$("#messengerCommandForm button"); button.disabled=true;\n    try { await request(`/api/messenger/${session()}/command`,{method:"POST",body:JSON.stringify({threadID:selected,command})}); $("#messengerCommand").value=""; if(window.toast) window.toast("تم وضع الأمر في قائمة التنفيذ."); }\n    catch(error){ if(window.toast) window.toast(error.message,true); else alert(error.message); }\n    finally {button.disabled=false;}\n  });\n  $("#messengerSendForm").addEventListener("submit",async e=>{
+  $("#messengerCommandForm").addEventListener("submit",async e=>{
+    e.preventDefault(); const command=$("#messengerCommand").value.trim(); if(!selected||!command)return;
+    const button=$("#messengerCommandForm button"); button.disabled=true;
+    try { await request(`/api/messenger/${session()}/command`,{method:"POST",body:JSON.stringify({threadID:selected,command})}); $("#messengerCommand").value=""; if(window.toast) window.toast("تم وضع الأمر في قائمة التنفيذ."); }
+    catch(error){ if(window.toast) window.toast(error.message,true); else alert(error.message); }
+    finally {button.disabled=false;}
+  });
+  $("#messengerSendForm").addEventListener("submit",async e=>{
     e.preventDefault(); const text=$("#messengerMessage").value.trim(); if(!selected||!text)return;
     const button=$("#messengerSendForm button"); button.disabled=true;
     try { await request(`/api/messenger/${session()}/send`,{method:"POST",body:JSON.stringify({threadID:selected,text})}); $("#messengerMessage").value=""; setTimeout(refresh,1800); }
