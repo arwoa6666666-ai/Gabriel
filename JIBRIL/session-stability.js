@@ -5,10 +5,12 @@ function createSessionStabilityGuard(options = {}) {
   const baseCooldownMs = Math.max(1000, Number(options.baseCooldownMs) || 15 * 60 * 1000);
   const maxCooldownMs = Math.max(baseCooldownMs, Number(options.maxCooldownMs) || 60 * 60 * 1000);
   const strikeWindowMs = Math.max(baseCooldownMs, Number(options.strikeWindowMs) || 60 * 60 * 1000);
-  let pausedUntil = 0;
-  let lastTriggerAt = 0;
-  let strikes = 0;
-  let reason = "";
+  const initialState = options.initialState && typeof options.initialState === "object" ? options.initialState : {};
+  const restoredUntil = Date.parse(initialState.pausedUntil || "");
+  let pausedUntil = Number.isFinite(restoredUntil) && restoredUntil > now() ? restoredUntil : 0;
+  let lastTriggerAt = pausedUntil ? now() : 0;
+  let strikes = pausedUntil ? Math.max(1, Number(initialState.strikes) || 1) : 0;
+  let reason = pausedUntil ? String(initialState.reason || "restored-cooldown").slice(0, 80) : "";
 
   function pause(nextReason = "rate-limit") {
     const currentTime = now();
