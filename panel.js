@@ -656,7 +656,7 @@ async function handle(req, res) {
     const queueFile = path.join(DATA_DIR, `messenger-queue-${id}.json`);
     const state = readJson(stateFile, { threads: [], requests: [], history: {}, updatedAt: null, connected: false });
     if (req.method === "GET" && (action === "threads" || action === "requests")) {
-      return sendJson(res, 200, { items: action === "threads" ? state.threads : state.requests, connected: state.connected, updatedAt: state.updatedAt });
+      return sendJson(res, 200, { items: action === "threads" ? state.threads : state.requests, connected: state.connected, updatedAt: state.updatedAt, lastAction: state.lastAction || null });
     }
     if (req.method === "GET" && action === "history") {
       const threadID = String(url.searchParams.get("threadID") || "");
