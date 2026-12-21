@@ -667,7 +667,7 @@ async function handle(req, res) {
       const items = action === "requests" ? state.requests : action === "groups" ? state.groups : action === "private" ? state.privateThreads : state.threads;
       const normalized = (Array.isArray(items) ? items : []).map(item => {
         const threadID = String(item?.threadID || item?.threadId || item?.thread_id || item?.threadFbId || item?.otherUserFbId || item?.id || item?.threadKey?.threadFbId || item?.threadKey?.otherUserFbId || item?.threadKey?.threadID || "");
-        return /^\\d{5,30}$/.test(threadID) ? { ...item, id: threadID, threadID } : null;
+        return /^\d{5,30}$/.test(threadID) ? { ...item, id: threadID, threadID } : null;
       }).filter(Boolean);
       return sendJson(res, 200, { items: normalized, managedThreads: state.managedThreads || [], connected: state.connected, updatedAt: state.updatedAt, lastAction: state.lastAction || null });
     }
