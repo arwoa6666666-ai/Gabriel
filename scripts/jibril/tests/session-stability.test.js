@@ -61,3 +61,15 @@ test("guarded API resumes outgoing calls when cooldown expires", () => {
   api.sendMessage("hello", "thread");
   assert.equal(sent, true);
 });
+
+test("active cooldown is restored after a process restart", () => {
+  let time = 30000;
+  const first = createSessionStabilityGuard({ now: () => time, baseCooldownMs: 10000 });
+  const saved = first.pause("rateLimit");
+  time += 2000;
+  const restarted = createSessionStabilityGuard({ now: () => time, baseCooldownMs: 10000, initialState: saved });
+  assert.equal(restarted.canRun(), false);
+  assert.equal(restarted.snapshot().remainingMs, 8000);
+  time += 8000;
+  assert.equal(restarted.canRun(), true);
+});
