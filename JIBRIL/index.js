@@ -382,6 +382,16 @@ fcaLogin({ appState }, {
     const developerIds = getDeveloperIds(readJson(CONFIG_FILE, savedConfig));
     const isDeveloper = developerIds.includes(senderID);
 
+    // متابعة جلسة قائمة إدارة Messenger قبل تحليل بادئة الأوامر.
+    if (isDeveloper && typeof commands.admin?.handleChat === "function") {
+      try {
+        const handled = await commands.admin.handleChat({ api, event, access: { isDeveloper } });
+        if (handled) return;
+      } catch (adminError) {
+        console.error("[JIBRIL ADMIN]", sanitizeLog(adminError));
+      }
+    }
+
     // تجاهل رسائل غير المطور بصمت تام، دون أوامر أو تفاعلات أو ردود.
     if (!isDeveloper) return;
 
