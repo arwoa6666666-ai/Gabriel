@@ -3,6 +3,7 @@
   let folder="threads", selected=null, timer=null, lastActionAt="", managed=new Set(), scanTimer=null;
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const session=()=>$("#messengerSession").value;
+  const threadIdOf=item=>String(item?.threadID||item?.threadId||item?.thread_id||item?.threadFbId||item?.otherUserFbId||item?.id||item?.threadKey?.threadFbId||item?.threadKey?.otherUserFbId||item?.threadKey?.threadID||"");
   async function request(url,options={}) {
     const response=await fetch(url,{credentials:"same-origin",...options,headers:{...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
     const data=await response.json().catch(()=>({})); if(!response.ok)throw new Error(data.error||"تعذر الاتصال بـ Messenger"); return data;
