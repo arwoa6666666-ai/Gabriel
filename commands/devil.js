@@ -157,7 +157,13 @@ function nextDelay(t, previous = null) {
 // ---------------------------------------------------------------------
 async function getCfg(ctx) {
   const d = (await ctx.loadData()) || {};
-  return d.devil || {};
+  d.devil = d.devil || {};
+  if (d.devil.timer?.mode === "fixed" && Number(d.devil.timer.max || d.devil.timer.min) >= 60000) {
+    const max = Math.max(12000, Number(d.devil.timer.max || d.devil.timer.min));
+    d.devil.timer = { mode: "window", min: 12000, max };
+    await ctx.saveData(d);
+  }
+  return d.devil;
 }
 
 async function persistRoom(ctx, tid, on) {
@@ -420,7 +426,7 @@ module.exports = async (
     const t = parseTimer(tokens);
     if (!t) {
       return reply(
-        "⚠️ صيغة غير صحيحة.\nأمثلة: 56s  |  1d  |  1c  |  25s 48s  |  5d 7d  |  ثابت 1d"
+        "⚠️ صيغة غير صحيحة.\nأمثلة: 56s  |  1d  |  1c  |  25s 48s  |  5d 7d"
       );
     }
     data.devil.timer = t;
