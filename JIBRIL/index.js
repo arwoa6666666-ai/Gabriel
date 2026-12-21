@@ -12,7 +12,7 @@ const { canExecuteCommand, canonicalCommand, ALLOWED_COMMANDS } = require("./com
 const { createCommandSafety } = require("./command-safety");
 const { installThreadOperationGuard } = require("./thread-info-guard");
 const { installTypingDelay } = require("./reply-delay");
-const { createSessionStabilityGuard } = require("./session-stability");
+const { createSessionStabilityGuard, createGuardedApi } = require("./session-stability");
 
 const ROOT = path.resolve(__dirname, "..");
 const DATA_DIR = path.resolve(process.env.JIBRIL_DATA_DIR || ROOT);
@@ -280,7 +280,7 @@ fcaLogin({ appState }, {
     return;
   }
 
-  const api = createFcaNxCompat(client);
+  const api = createGuardedApi(createFcaNxCompat(client), sessionStability);
 
   try {
     currentBotId = String(api.getCurrentUserID?.() || "");
@@ -363,7 +363,7 @@ fcaLogin({ appState }, {
       return;
     }
     if (!event) return;
-    // طبقة تهدئة مستقلة: لا أوامر أو تفاعلات أو عمليات Messenger أثناء فترة التقييد.
+    // طبقة تهدئة مستقلة: أوقف أحداث الأوامر، كما تمنع واجهة API جميع العمليات غير القرائية أثناء التقييد.
     if (!sessionStability.canRun()) return;
 
     if (commands.addlok && typeof commands.addlok.handleGroupLeave === "function") {
