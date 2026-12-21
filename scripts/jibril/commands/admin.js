@@ -257,8 +257,15 @@ async function handleChat({ api, event, access = {} }) {
   }
   if (current.step === "control_id") {
     if (!validId(body)) return send(api, "INVALID ID. SEND 5-30 DIGITS OR REPLY 0.", threadID, event.messageID);
-    setFlow(threadID, senderID, { step: "control_action", targetID: body });
-    return send(api, ["----------", "[ COMMAND CONTROL ]", `TARGET ID : ${body}`, "[ 1 ] ENABLE JIBRIL COMMANDS", "[ 2 ] DISABLE JIBRIL COMMANDS", "REPLY 0 TO RETURN", "----------"].join("\n"), threadID, event.messageID);
+    try {
+      const info = await apiCall(api, "getThreadInfo", [body], 20000);
+      const name = String(info?.threadName || info?.name || "UNKNOWN").slice(0, 80);
+      setFlow(threadID, senderID, { step: "control_action", targetID: body });
+      return send(api, ["----------", "[ COMMAND CONTROL ]", "TARGET : " + name, "TARGET ID : " + body,
+        "[ 1 ] ENABLE JIBRIL COMMANDS", "[ 2 ] DISABLE JIBRIL COMMANDS", "REPLY 0 TO RETURN", "----------"].join("\n"), threadID, event.messageID);
+    } catch (error) {
+      return send(api, "THREAD LOOKUP FAILED: " + String(error.message || error).slice(0, 140), threadID, event.messageID);
+    }
   }
   if (current.step === "control_action") {
     if (body !== "1" && body !== "2") return send(api, "REPLY 1 TO ENABLE OR 2 TO DISABLE. 0 TO RETURN.", threadID, event.messageID);
