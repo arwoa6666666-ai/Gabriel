@@ -19,6 +19,7 @@ const { normalizeData } = require("./JIBRIL/data-store");
 const { canExecuteCommand } = require("./JIBRIL/command-access");
 const stats = require("./JIBRIL/stats");
 const { readThread } = require("./JIBRIL/group-info");
+const { getMessengerThreadId } = require("./messenger-id");
 
 const startedAt = Date.now() - process.uptime() * 1000;
 const timers = Object.create(null);
@@ -306,13 +307,13 @@ async function refreshMessengerLists() {
     let other = [];
     try { other = await messengerApiCall(messengerApi, "getThreadList", [100, null, ["OTHER"]], 25000); } catch {}
     const map = new Map();
-    for (const item of [...(Array.isArray(inbox) ? inbox : [])]) if (item?.threadID) map.set(String(item.threadID), item);
+    for (const item of [...(Array.isArray(inbox) ? inbox : [])]) { const id = getMessengerThreadId(item); if (id) map.set(id, item); }
     const mapPending = new Map();
-    for (const item of [...pending, ...(Array.isArray(other) ? other : [])]) if (item?.threadID) mapPending.set(String(item.threadID), item);
+    for (const item of [...pending, ...(Array.isArray(other) ? other : [])]) { const id = getMessengerThreadId(item); if (id) mapPending.set(id, item); }
     const shape = item => {
       const participants = Array.isArray(item.participantIDs) ? item.participantIDs : [];
       const isGroup = typeof item.isGroup === "boolean" ? item.isGroup : participants.length > 2;
-      return { threadID: String(item.threadID), name: String(item.name || item.threadName || item.snippet || "محادثة بدون اسم"),
+      return { threadID: getMessengerThreadId(item), name: String(item.name || item.threadName || item.snippet || "محادثة بدون اسم"),
         snippet: String(item.snippet || item.lastMessage || ""), timestamp: Number(item.timestamp || item.lastMessageTimestamp || item.updatedTime || 0),
         isGroup, participantIDs: participants.map(String), unreadCount: Number(item.unreadCount || 0) };
     };
