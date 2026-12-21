@@ -85,7 +85,10 @@ function rememberMessage(messageID) {
 
 async function run(name, { api, event, args, commandName }) {
   const senderID = String(event?.senderID || event?.userID || event?.author || "");
-  const savedConfig = readJson(path.join(DATA_DIR, "config.json"));\n  const disabledCommands = savedConfig.SESSIONS?.[SESSION_ID]?.DISABLED_COMMANDS || [];\n  if (Array.isArray(disabledCommands) && disabledCommands.includes(name)) return;\n  if (!developerIds().includes(senderID)) {
+  const savedConfig = readJson(path.join(DATA_DIR, "config.json"));
+  const disabledCommands = savedConfig.SESSIONS?.[SESSION_ID]?.DISABLED_COMMANDS || [];
+  if (Array.isArray(disabledCommands) && disabledCommands.includes(name)) return;
+  if (!developerIds().includes(senderID)) {
     stats.recordUnauthorized(name);
     stats.save();
     return;
