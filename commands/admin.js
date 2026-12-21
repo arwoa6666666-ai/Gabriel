@@ -48,14 +48,14 @@ function apiCall(api, name, args, timeout = 18000) {
   });
 }
 function idOf(item) {
-  return String(item?.threadID || item?.threadId || item?.threadKey?.threadFbId || item?.threadKey?.otherUserFbId || "");
+  return String(item?.threadID || item?.threadId || item?.thread_id || item?.threadFbId || item?.otherUserFbId || item?.id || item?.threadKey?.threadFbId || item?.threadKey?.otherUserFbId || item?.threadKey?.threadID || "");
 }
 function shape(item) {
   const id = idOf(item);
   if (!validId(id)) return null;
   const participants = Array.isArray(item.participantIDs) ? item.participantIDs.map(String) : [];
   const isGroup = typeof item.isGroup === "boolean" ? item.isGroup : participants.length > 2;
-  return { id, name: String(item.name || item.threadName || item.snippet || (isGroup ? "مجموعة" : "محادثة خاصة")).slice(0, 70), isGroup, participants };
+  return { id, threadID: id, name: String(item.name || item.threadName || item.snippet || (isGroup ? "مجموعة" : "محادثة خاصة")).slice(0, 70), snippet: String(item.snippet || ""), isGroup, participants };
 }
 async function getList(api, tags) {
   const value = await apiCall(api, "getThreadList", [100, null, tags], 25000);
@@ -87,7 +87,7 @@ async function showList(api, event, kind, page = 0) {
   const lines = ["----------", "[ " + kind.toUpperCase() + " DATABASE ]", "TOTAL : " + items.length, "PAGE : " + (page + 1) + " / " + Math.max(1, Math.ceil(items.length / 8))];
   items.slice(start, start + 8).forEach((item, i) => lines.push((i + 1) + ". " + item.name, "   ID : " + item.id));
   lines.push("N = NEXT | P = PREVIOUS | 0 = MENU", "----------");
-  flows.set(keyOf(String(event.threadID), String(event.senderID)), { step: "list", kind, page, pages: Math.max(1, Math.ceil(items.length / 8)) });
+  flows.set(keyOf(String(event.threadID), String(event.senderID)), { step: "list", kind, page, pages: Math.max(1, Math.ceil(items.length / 8)), at: Date.now() });
   return send(api, event, lines.join("\n"));
 }
 async function scan(api, event, id) {
@@ -109,7 +109,7 @@ async function handleChat({ api, event, access = {} }) {
   const key = keyOf(threadID, senderID), flow = flows.get(key);
   if (!flow) return false;
   const body = String(event?.body || "").trim();
-  if (body === "0") { flows.delete(key); await send(api, event, MENU); return true; }
+  if (body === "0") { flows.set(key, { step: "menu", at: Date.now() }); await send(api, event, MENU); return true; }
   if (Date.now() - flow.at > 15 * 60 * 1000) { flows.delete(key); return false; }
   if (flow.step === "menu") {
     if (body === "1") { await send(api, event, ["----------", "[ SYSTEM STATUS ]", "BOT ID : " + String(api.getCurrentUserID?.() || "UNKNOWN"), "SESSION : " + (process.env.JIBRIL_SESSION_ID || "1"), "THREAD LIST API : " + (typeof api.getThreadList === "function" ? "READY" : "MISSING"), "----------"].join("\n")); return true; }
@@ -138,7 +138,7 @@ async function handleChat({ api, event, access = {} }) {
     return true;
   }
   if (flow.step === "control_action") {
-    if (!["1","2"].includes(body)) { await send(api, event, "REPLY 1 TO ENABLE OR 2 TO DISABLE."); return true; }
+    if (!["1","2"].includes(body)) { flow.at = Date.now(); await send(api, event, "REPLY 1 TO ENABLE OR 2 TO DISABLE."); return true; }
     managedToggle(flow.id, body === "1");
     flows.set(key, { step: "menu", at: Date.now() });
     await send(api, event, "COMMANDS " + (body === "1" ? "ENABLED" : "DISABLED") + "\nTARGET ID : " + flow.id + "\nREPLY 0 FOR MENU.");
