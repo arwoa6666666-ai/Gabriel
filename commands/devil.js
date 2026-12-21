@@ -356,6 +356,12 @@ module.exports = async (
   const data = (await loadData()) || {};
   const prefix = String(data.prefix || "!");
   data.devil = data.devil || {};
+  // ترحيل المؤقتات القديمة: أي فاصل محفوظ بالدقائق يصبح عشوائياً من 12 ثانية إلى حدّ الدقيقة/المدة.
+  if (data.devil.timer?.mode === "fixed" && Number(data.devil.timer.max || data.devil.timer.min) >= 60000) {
+    const max = Math.max(12000, Number(data.devil.timer.max || data.devil.timer.min));
+    data.devil.timer = { mode: "window", min: 12000, max };
+    await saveData(data);
+  }
 
   // ---------------- للمطور فقط ----------------
   const devIDs = [
