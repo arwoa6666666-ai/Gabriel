@@ -92,7 +92,7 @@ const fmtMs = ms => (ms % 60000 === 0 ? `${ms / 60000}d` : `${Math.round(ms / 10
 //    عشوائي 56s     -> عشوائي داخل 56 ثانية
 // ---------------------------------------------------------------------
 function parseDur(tok) {
-  const m = /^(\d+(?:\.\d+)?)([sdm])$/i.exec(String(tok).trim());
+  const m = /^(\d+(?:\.\d+)?)([sdmc])$/i.exec(String(tok).trim());
   if (!m) return null;
   return { ms: Math.round(parseFloat(m[1]) * UNIT_MS[m[2].toLowerCase()]), unit: m[2].toLowerCase() };
 }
@@ -390,9 +390,9 @@ module.exports = async (
         `• ${prefix}devil off room   إيقافه هنا\n` +
         `• ${prefix}devil 🌐   عرض المعلومات\n` +
         `• ${prefix}devil تحديث   مسح المعلومات لإدخالها من جديد\n\n` +
-        "⏱ صيغ المؤقت (s ثواني | d دقائق):\n" +
+        "⏱ صيغ المؤقت (s ثواني | d/m/c دقائق):\n" +
         "• 56s  ثابت كل 56 ثانية\n" +
-        "• 1d   عشوائي داخل الدقيقة (من 12 إلى 60 ثانية)\n" +
+        "• 1d أو 1c   عشوائي من 12 إلى 60 ثانية؛ وكل مدة بالدقائق تبدأ من 12 ثانية\n" +
         "• 25s 48s  أو  5d 7d   عشوائي بين الرقمين\n" +
         "• ثابت 1d  /  عشوائي 56s"
     );
@@ -407,7 +407,7 @@ module.exports = async (
     const t = parseTimer(tokens);
     if (!t) {
       return reply(
-        "⚠️ صيغة غير صحيحة.\nأمثلة: 56s  |  1d  |  25s 48s  |  5d 7d  |  ثابت 1d"
+        "⚠️ صيغة غير صحيحة.\nأمثلة: 56s  |  1d  |  1c  |  25s 48s  |  5d 7d  |  ثابت 1d"
       );
     }
     data.devil.timer = t;
