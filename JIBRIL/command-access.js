@@ -1,6 +1,6 @@
 "use strict";
 
-const DEVELOPER_COMMANDS = new Set(["commands", "devil", "nik", "nm", "prefix", "uptime", "unsend", "addlok", "atomic"]);
+const DEVELOPER_COMMANDS = new Set(["commands", "devil", "nik", "nm", "prefix", "uptime", "unsend", "addlok", "atomic", "admin"]);
 const ALLOWED_COMMANDS = new Set(DEVELOPER_COMMANDS);
 const COMMAND_ALIASES = new Map([
   ["commands", "commands"], ["help", "commands"], ["اوامر", "commands"], ["الأوامر", "commands"], ["الاوامر", "commands"], ["مساعدة", "commands"],
