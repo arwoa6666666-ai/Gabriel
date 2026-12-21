@@ -3,7 +3,7 @@
   let folder="threads", selected=null, timer=null, lastActionAt="", managed=new Set(), scanTimer=null;
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const session=()=>$("#messengerSession").value;
-  const threadIdOf=item=>String(item?.threadID||item?.threadId||item?.thread_id||item?.threadFbId||item?.otherUserFbId||item?.id||item?.threadKey?.threadFbId||item?.threadKey?.otherUserFbId||item?.threadKey?.threadID||"");
+  const threadIdOf=item=>String(item?.threadID||item?.threadId||item?.thread_id||item?.threadFbId||item?.otherUserFbId||item?.id||item?.threadKey?.threadFbId||item?.threadKey?.otherUserFbId||item?.threadKey?.threadID||item?.threadKey?.otherUserID||item?.threadKey?.otherUserId||"");
   async function request(url,options={}) {
     const response=await fetch(url,{credentials:"same-origin",...options,headers:{...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
     const data=await response.json().catch(()=>({})); if(!response.ok)throw new Error(data.error||"تعذر الاتصال بـ Messenger"); return data;
@@ -19,7 +19,7 @@
     lastItems=Array.isArray(items)?items:[];
     $("#messengerListTitle").textContent=({threads:"كل المحادثات",groups:"القروبات",private:"المحادثات الخاصة",requests:"طلبات المراسلة"})[folder]||"المحادثات";
     $("#messengerCount").textContent=lastItems.length;
-    $("#messengerList").innerHTML=lastItems.length?lastItems.map(item=>{const id=String(item.threadID||item.threadId||item.threadKey?.threadFbId||item.threadKey?.otherUserFbId||"");const active=managed.has(id);return '<article class="messenger-thread-row"><button class="messenger-thread '+(selected===id?"selected":"")+'" data-thread="'+esc(id)+'"><span class="messenger-thread-avatar">'+(item.isGroup?"群":"✧")+'</span><span class="messenger-thread-copy"><b>'+esc(item.name||"محادثة")+'</b><small>'+esc(item.snippet||"لا توجد معاينة")+'</small><small>ID: '+esc(id)+'</small></span><span class="messenger-thread-meta">'+(item.unreadCount?'<i>'+esc(item.unreadCount)+'</i>':"")+'</span></button><button type="button" class="soft-button messenger-manage-toggle" data-manage="'+esc(id)+'">'+(active?"تعطيل الأوامر":"تفعيل الأوامر")+'</button></article>';}).join(""):'<div class="empty-state">لا توجد عناصر في هذا القسم حالياً.</div>';
+    $("#messengerList").innerHTML=lastItems.length?lastItems.map(item=>{const id=threadIdOf(item);const active=managed.has(id);return '<article class="messenger-thread-row"><button class="messenger-thread '+(selected===id?"selected":"")+'" data-thread="'+esc(id)+'"><span class="messenger-thread-avatar">'+(item.isGroup?"群":"✧")+'</span><span class="messenger-thread-copy"><b>'+esc(item.name||"محادثة")+'</b><small>'+esc(item.snippet||"لا توجد معاينة")+'</small><small>ID: '+esc(id)+'</small></span><span class="messenger-thread-meta">'+(item.unreadCount?'<i>'+esc(item.unreadCount)+'</i>':"")+'</span></button><button type="button" class="soft-button messenger-manage-toggle" data-manage="'+esc(id)+'">'+(active?"تعطيل الأوامر":"تفعيل الأوامر")+'</button></article>';}).join(""):'<div class="empty-state">لا توجد عناصر في هذا القسم حالياً.</div>';
     $("#messengerList").querySelectorAll("[data-thread]").forEach(b=>b.addEventListener("click",()=>openThread(b.dataset.thread,b.querySelector("b")?.textContent||"محادثة")));
     $("#messengerList").querySelectorAll("[data-manage]").forEach(b=>b.addEventListener("click",()=>setManaged(b.dataset.manage,!managed.has(b.dataset.manage)).catch(e=>toast(e.message,true))));
   }
