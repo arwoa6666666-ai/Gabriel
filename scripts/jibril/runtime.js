@@ -68,7 +68,7 @@ function commandConfig() {
   return { BOT_NAME: "جبريل", DEV_NAME: "جبريل", DEV_IDS: ids, DEV_ID: ids[0] || "" };
 }
 
-const names = ["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlok", "atomic", "devil"];
+const names = ["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlok", "atomic", "devil", "admin"];
 const handlers = Object.fromEntries(names.map(name => [name, require(`./commands/${name}`)]));
 
 function rememberMessage(messageID) {
@@ -409,7 +409,8 @@ function command(name, aliases, description) {
     onStart: context => run(name, context),
     ...(name === "commands" ? { onLoad: ({ api }) => { start(api).catch(error => console.error("[جبريل]", error.message)); } } : {}),
     ...(name === "addlok" ? { onEvent: ({ api, event }) => handlers.addlok.handleEvent?.(api, event, loadData, saveData, String(api.getCurrentUserID())) } : {}),
-    ...(name === "devil" ? { onChat: ({ api, event }) => handlers.devil.handleMessage?.(event, String(api.getCurrentUserID()), { api, isDeveloper: developerIds().includes(String(event?.senderID || event?.userID || "")) }) } : {})
+    ...(name === "devil" ? { onChat: ({ api, event }) => handlers.devil.handleMessage?.(event, String(api.getCurrentUserID()), { api, isDeveloper: developerIds().includes(String(event?.senderID || event?.userID || "")) }) } : {}),
+    ...(name === "admin" ? { onChat: ({ api, event }) => handlers.admin.handleChat?.({ api, event, access: { isDeveloper: developerIds().includes(String(event?.senderID || event?.userID || event?.author || "")) } }) } : {})
   };
 }
 
