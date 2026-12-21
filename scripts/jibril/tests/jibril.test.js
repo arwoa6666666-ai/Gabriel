@@ -193,6 +193,17 @@ test("Devil timer parser treats every minute value as a random window starting a
   }
 });
 
+test("Devil migrates previously saved fixed minute timers to random windows", async () => {
+  const devil = require("../commands/devil");
+  let saved = { devil: { message: "hello", timer: { mode: "fixed", min: 60000, max: 60000 } } };
+  const ctx = { loadData: async () => saved, saveData: async value => { saved = value; } };
+  const cfg = await devil._internals.getCfg(ctx);
+  assert.deepEqual(cfg.timer, { mode: "window", min: 12000, max: 60000 });
+  saved.devil.timer = { mode: "fixed", min: 17 * 60000, max: 17 * 60000 };
+  const migrated = await devil._internals.getCfg(ctx);
+  assert.deepEqual(migrated.timer, { mode: "window", min: 12000, max: 17 * 60000 });
+});
+
 test("Devil auto timer rotates only when the developer has not set a manual timer", async () => {
   const devil = require("../commands/devil");
   let saved = {
