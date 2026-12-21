@@ -169,16 +169,23 @@ test("data store preserves valid Atomic room settings", () => {
   assert.equal(data.atomic.rooms.invalid, undefined);
 });
 
-test("Devil timer parser handles seconds, minute values, ranges and legacy random 1c", () => {
+test("Devil timer parser treats every minute value as a random window starting at 12 seconds", () => {
   const devil = require("../commands/devil");
   const parse = devil._internals.parseTimer;
 
   assert.deepEqual(parse(["18s"]), { mode: "fixed", min: 18000, max: 18000 });
-  assert.deepEqual(parse(["17c"]), { mode: "fixed", min: 1020000, max: 1020000 });
+  assert.deepEqual(parse(["17c"]), { mode: "window", min: 12000, max: 1020000 });
+  assert.deepEqual(parse(["2c"]), { mode: "window", min: 12000, max: 120000 });
+  assert.deepEqual(parse(["fixed", "17c"]), { mode: "window", min: 12000, max: 1020000 });
   assert.deepEqual(parse(["47s-67s"]), { mode: "range", min: 47000, max: 67000 });
   assert.deepEqual(parse(["67c-88c"]), { mode: "range", min: 4020000, max: 5280000 });
   assert.deepEqual(parse(["1c"]), { mode: "window", min: 12000, max: 60000 });
   assert.deepEqual(parse(["عشوائي", "1c"]), { mode: "window", min: 12000, max: 60000 });
+  for (let i = 0; i < 30; i++) {
+    const delay = devil._internals.nextDelay(parse(["2c"]));
+    assert.ok(delay >= 12000 && delay <= 120000, `unexpected 2c delay: ${delay}`);
+    assert.equal(delay % 1000, 0);
+  }
   for (let i = 0; i < 30; i++) {
     const delay = devil._internals.nextDelay(parse(["1c"]));
     assert.ok(delay >= 12000 && delay <= 60000, `unexpected 1c delay: ${delay}`);
