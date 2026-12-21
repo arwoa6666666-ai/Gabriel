@@ -31,6 +31,16 @@
       const [list,requests]=await Promise.all([request(`/api/messenger/${session()}/threads`),request(`/api/messenger/${session()}/requests`)]);
       const active=folder==="requests"?requests:list;
       showConnection(list.connected||requests.connected,list.updatedAt||requests.updatedAt);
+      const action=list.lastAction||requests.lastAction;
+      if(action?.at && action.at!==lastActionAt) {
+        lastActionAt=action.at;
+        if(action.action==="command" && action.threadID===selected) {
+          const message=action.ok
+            ? "تم تنفيذ الأمر /"+(action.command||"")+" داخل الجلسة."
+            : "فشل تنفيذ الأمر: "+(action.error||"خطأ غير معروف");
+          if(window.toast) window.toast(message,!action.ok);
+        }
+      }
       renderItems(active.items||[]);
       if(selected) {
         const history=await request(`/api/messenger/${session()}/history?threadID=${encodeURIComponent(selected)}`);
@@ -62,7 +72,7 @@
   $("#messengerCommandForm").addEventListener("submit",async e=>{
     e.preventDefault(); const command=$("#messengerCommand").value.trim(); if(!selected||!command)return;
     const button=$("#messengerCommandForm button"); button.disabled=true;
-    try { await request(`/api/messenger/${session()}/command`,{method:"POST",body:JSON.stringify({threadID:selected,command})}); $("#messengerCommand").value=""; if(window.toast) window.toast("تم وضع الأمر في قائمة التنفيذ."); }
+    try { await request(`/api/messenger/${session()}/command`,{method:"POST",body:JSON.stringify({threadID:selected,command})}); $("#messengerCommand").value=""; if(window.toast) window.toast("تم إرسال الأمر للتنفيذ داخل الجلسة."); }
     catch(error){ if(window.toast) window.toast(error.message,true); else alert(error.message); }
     finally {button.disabled=false;}
   });
