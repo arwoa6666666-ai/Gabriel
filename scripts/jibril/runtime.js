@@ -88,6 +88,11 @@ async function run(name, { api, event, args, commandName }) {
   const savedConfig = readJson(path.join(DATA_DIR, "config.json"));
   const disabledCommands = savedConfig.SESSIONS?.[SESSION_ID]?.DISABLED_COMMANDS || [];
   if (Array.isArray(disabledCommands) && disabledCommands.includes(name)) return;
+  if (name !== "admin") {
+    const threadState = readJson(messengerStateFile, {});
+    const enabledThreads = Array.isArray(threadState.managedThreads) ? threadState.managedThreads.map(String) : [];
+    if (!enabledThreads.includes(String(event?.threadID || ""))) return;
+  }
   if (!developerIds().includes(senderID)) {
     stats.recordUnauthorized(name);
     stats.save();
