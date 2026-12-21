@@ -80,8 +80,14 @@ function managedToggle(id, enabled) {
   writeState(state);
 }
 async function showList(api, event, kind, page = 0) {
-  const tags = kind === "requests" ? ["PENDING", "OTHER"] : ["INBOX"];
-  const all = await getList(api, tags);
+  let all;
+  if (kind === "requests") {
+    const [pending, other] = await Promise.all([getList(api, ["PENDING"]), getList(api, ["OTHER"])]);
+    const unique = new Map([...pending, ...other].map(item => [item.id, item]));
+    all = [...unique.values()];
+  } else {
+    all = await getList(api, ["INBOX"]);
+  }
   const items = kind === "groups" ? all.filter(x => x.isGroup) : kind === "private" ? all.filter(x => !x.isGroup) : all;
   const start = page * 8;
   const lines = ["----------", "[ " + kind.toUpperCase() + " DATABASE ]", "TOTAL : " + items.length, "PAGE : " + (page + 1) + " / " + Math.max(1, Math.ceil(items.length / 8))];
