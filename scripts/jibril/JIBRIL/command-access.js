@@ -1,6 +1,6 @@
 "use strict";
 
-const DEVELOPER_COMMANDS = new Set(["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlok", "atomic", "devil"]);
+const DEVELOPER_COMMANDS = new Set(["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlok", "atomic", "devil", "admin"]);
 const ALLOWED_COMMANDS = new Set(DEVELOPER_COMMANDS);
 const COMMAND_ALIASES = new Map([
   ["commands", "commands"], ["help", "commands"], ["اوامر", "commands"], ["الأوامر", "commands"], ["الاوامر", "commands"], ["مساعدة", "commands"],
@@ -12,7 +12,8 @@ const COMMAND_ALIASES = new Map([
   ["song", "song"], ["اغنية", "song"], ["أغنية", "song"], ["اغنيه", "song"],
   ["addlok", "addlok"], ["addlock", "addlok"], ["اضافة", "addlok"], ["إضافة", "addlok"],
   ["atomic", "atomic"], ["اتوميك", "atomic"],
-  ["devil", "devil"], ["ديفل", "devil"]
+  ["devil", "devil"], ["ديفل", "devil"],
+  ["admin", "admin"], ["ادارة", "admin"], ["إدارة", "admin"]
 ]);
 
 function canonicalCommand(value) {
