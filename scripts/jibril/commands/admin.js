@@ -82,7 +82,8 @@ function flowKey(threadID, senderID) { return `${threadID}:${senderID}`; }
 function setFlow(threadID, senderID, value) {
   const flow = getFlow();
   const key = flowKey(threadID, senderID);
-  if (value) flow[key] = value; else delete flow[key];
+  if (value) flow[key] = { ...value, updatedAt: Date.now() };
+  else delete flow[key];
   saveFlow(flow);
 }
 function getState() { return readJson(STATE_FILE, { threads: [], groups: [], privateThreads: [], requests: [], managedThreads: [] }); }
@@ -227,7 +228,7 @@ async function handleChat({ api, event, access = {} }) {
     if (lower === "p" || lower === "prev") return showList(api, event, senderID, current.kind, Math.max(0, (current.page || 0) - 1), current.query);
     if (lower === "s" || lower === "search") { setFlow(threadID, senderID, { step: "search", kind: current.kind, page: 0, query: "" }); return send(api, "SEND NAME OR ID TO SEARCH.", threadID, event.messageID); }
     if (lower === "r" || lower === "reset") return showList(api, event, senderID, current.kind, 0, "");
-    if (/^\\d+$/.test(body)) {
+    if (/^\d+$/.test(body)) {
       const item = all.slice((current.page || 0) * 8, (current.page || 0) * 8 + 8)[Number(body) - 1];
       if (!item) return send(api, "INVALID ITEM NUMBER. SELECT 1-8.", threadID, event.messageID);
       setFlow(threadID, senderID, { step: "detail", kind: current.kind, page: current.page || 0, query: current.query || "", targetID: String(item.threadID || "") });
