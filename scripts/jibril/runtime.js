@@ -304,20 +304,20 @@ async function refreshMessengerLists() {
     for (const item of [...(Array.isArray(inbox) ? inbox : [])]) if (item?.threadID) map.set(String(item.threadID), item);
     const mapPending = new Map();
     for (const item of [...pending, ...(Array.isArray(other) ? other : [])]) if (item?.threadID) mapPending.set(String(item.threadID), item);
-    const shape = item => ({
-      threadID: String(item.threadID),
-      name: String(item.name || item.threadName || item.snippet || "محادثة بدون اسم"),
-      snippet: String(item.snippet || item.lastMessage || ""),
-      timestamp: Number(item.timestamp || item.lastMessageTimestamp || item.updatedTime || 0),
-      isGroup: Boolean(item.isGroup || (Array.isArray(item.participantIDs) && item.participantIDs.length > 2)),
-      unreadCount: Number(item.unreadCount || 0)
-    });
-    messengerWrite({
-      connected: true, updatedAt: new Date().toISOString(),
-      threads: [...map.values()].map(shape).sort((a,b)=>b.timestamp-a.timestamp),
-      requests: [...mapPending.values()].map(shape).sort((a,b)=>b.timestamp-a.timestamp),
-      history: previous.history && typeof previous.history === "object" ? previous.history : {}
-    });
+    const shape = item => {
+      const participants = Array.isArray(item.participantIDs) ? item.participantIDs : [];
+      const isGroup = typeof item.isGroup === "boolean" ? item.isGroup : participants.length > 2;
+      return { threadID: String(item.threadID), name: String(item.name || item.threadName || item.snippet || "محادثة بدون اسم"),
+        snippet: String(item.snippet || item.lastMessage || ""), timestamp: Number(item.timestamp || item.lastMessageTimestamp || item.updatedTime || 0),
+        isGroup, participantIDs: participants.map(String), unreadCount: Number(item.unreadCount || 0) };
+    };
+    const threads = [...map.values()].map(shape).sort((a,b)=>b.timestamp-a.timestamp);
+    const requests = [...mapPending.values()].map(shape).sort((a,b)=>b.timestamp-a.timestamp);
+    messengerWrite({ ...previous, connected: true, updatedAt: new Date().toISOString(), threads,
+      groups: threads.filter(item => item.isGroup), privateThreads: threads.filter(item => !item.isGroup), requests,
+      history: previous.history && typeof previous.history === "object" ? previous.history : {},
+      managedThreads: Array.isArray(previous.managedThreads) ? previous.managedThreads : [],
+      scans: previous.scans && typeof previous.scans === "object" ? previous.scans : {} });
   } catch (error) {
     messengerWrite({ ...previous, connected: false, error: String(error?.message || error).slice(0,180), updatedAt: new Date().toISOString() });
     console.warn("[MESSENGER PANEL] تعذر تحديث المحادثات:", error.message);
@@ -333,7 +333,21 @@ async function processMessengerQueue() {
   try {
     writeJson(messengerQueueFile, queue);
     const current = (() => { try { return JSON.parse(fs.readFileSync(messengerStateFile, "utf8")); } catch { return { threads: [], requests: [], history: {} }; } })();
-    if (job.action === "history") {
+    if (job.action === "scan") {
+      let info = null, infoError = "";
+      try { info = await messengerApiCall(messengerApi, "getThreadInfo", [job.threadID], 25000); }
+      catch (error) { infoError = String(error?.message || error).slice(0,160); }
+      const messages = await messengerApiCall(messengerApi, "getThreadHistory", [job.threadID, 40, null], 35000);
+      const participants = Array.isArray(info?.participantIDs) ? info.participantIDs.map(String) : [];
+      const isGroup = typeof info?.isGroup === "boolean" ? info.isGroup : participants.length > 2;
+      current.scans = current.scans || {};
+      current.scans[job.threadID] = { threadID: job.threadID, name: String(info?.threadName || info?.name || (isGroup ? "مجموعة" : "محادثة خاصة")),
+        isGroup, participantIDs: participants, participantCount: participants.length,
+        messageCount: Array.isArray(messages) ? messages.length : 0, infoAvailable: Boolean(info), infoError, checkedAt: new Date().toISOString() };
+      current.history = current.history || {};
+      current.history[job.threadID] = (Array.isArray(messages) ? messages : []).map(normalizeMessengerMessage).reverse();
+      current.connected = true; current.updatedAt = new Date().toISOString(); messengerWrite(current);
+    } else if (job.action === "history") {
       const messages = await messengerApiCall(messengerApi, "getThreadHistory", [job.threadID, 40, null], 35000);
       current.history = current.history || {};
       current.history[job.threadID] = (Array.isArray(messages) ? messages : []).map(normalizeMessengerMessage).reverse();
@@ -342,6 +356,8 @@ async function processMessengerQueue() {
       current.updatedAt = new Date().toISOString();
       messengerWrite(current);
     } else if (job.action === "command") {
+      const managed = Array.isArray(current.managedThreads) ? current.managedThreads.map(String) : [];
+      if (!managed.includes(String(job.threadID))) throw new Error("هذه المحادثة غير مفعّلة للأوامر من قسم الإدارة.");
       const raw = String(job.command || "").trim();
       const data = loadData();
       const prefix = String(data.prefix || global.GoatBot?.config?.prefix || "/");
