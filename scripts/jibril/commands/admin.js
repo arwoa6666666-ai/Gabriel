@@ -89,6 +89,12 @@ function getState() { return readJson(STATE_FILE, { threads: [], groups: [], pri
 function isManaged(state, threadID) {
   return (Array.isArray(state.managedThreads) ? state.managedThreads : []).map(String).includes(String(threadID));
 }
+function formatTime(value) {
+  if (!value) return "UNKNOWN";
+  const numeric = Number(value);
+  const date = new Date(Number.isFinite(numeric) && numeric > 0 ? (numeric < 1e12 ? numeric * 1000 : numeric) : value);
+  return Number.isNaN(date.getTime()) ? "UNKNOWN" : date.toISOString().replace("T", " ").slice(0, 16);
+}
 function statusText(api) {
   const status = readJson(path.join(DATA_DIR, `bot-status${SUFFIX}.json`), {});
   const memory = process.memoryUsage();
@@ -281,3 +287,5 @@ module.exports = async function (api, event, args, startTime, loadData, saveData
 module.exports.handleChat = handleChat;
 module.exports.buildMenu = () => MENU;
 module.exports.validId = validId;
+module.exports.listText = listText;
+module.exports.detailText = detailText;
