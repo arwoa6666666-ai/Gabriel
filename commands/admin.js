@@ -62,7 +62,15 @@ async function getList(api, tags) {
   return (Array.isArray(value) ? value : []).map(shape).filter(Boolean);
 }
 async function send(api, event, text) {
-  return apiCall(api, "sendMessage", [text, String(event.threadID), null, event.messageID]).catch(() => null);
+  return new Promise(resolve => {
+    let done = false;
+    const finish = value => { if (done) return; done = true; clearTimeout(timer); resolve(value || null); };
+    const timer = setTimeout(() => finish(null), 15000);
+    try {
+      const result = api.sendMessage(String(text), String(event.threadID), (err, info) => finish(err ? null : info), event.messageID);
+      if (result && typeof result.then === "function") result.then(finish, () => finish(null));
+    } catch { finish(null); }
+  });
 }
 function managedToggle(id, enabled) {
   const state = readState();
