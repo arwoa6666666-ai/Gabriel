@@ -11,7 +11,7 @@
   function showConnection(connected,updatedAt){const el=$("#messengerConnection");el.textContent=connected?"متصل":"غير متصل";el.className="soft-tag "+(connected?"messenger-online":"messenger-offline");if(updatedAt)el.title="آخر تحديث: "+new Date(updatedAt).toLocaleString();}
   async function setManaged(id,enabled){
     const result=await request("/api/messenger/"+session()+"/managed",{method:"POST",body:JSON.stringify({threadID:id,enabled})});
-    if(result.enabled)managed.add(id);else managed.delete(id); renderItems(lastItems); renderScanResult(lastScan); toast(result.enabled?"تم تفعيل أوامر جبريل لهذا الهدف.":"تم تعطيل أوامر جبريل لهذا الهدف.");
+    if(result.enabled)managed.add(id);else managed.delete(id); if(selected===id){$("#messengerCommand").disabled=!result.enabled;$("#messengerCommandForm button").disabled=!result.enabled;} renderItems(lastItems); renderScanResult(lastScan); toast(result.enabled?"تم تفعيل أوامر جبريل لهذا الهدف.":"تم تعطيل أوامر جبريل لهذا الهدف.");
   }
   let lastItems=[],lastScan=null;
   function renderItems(items){
@@ -25,7 +25,7 @@
   function renderMessages(messages){$("#messengerMessages").innerHTML=messages.length?messages.map(m=>'<article class="messenger-bubble"><b>'+esc(m.senderName||m.senderID||"مستخدم")+'</b><small>ID: '+esc(m.senderID||"—")+'</small><p>'+esc(m.body||(m.isUnsent?"تم إلغاء إرسال الرسالة":"رسالة مرفقة"))+'</p><small>'+ (m.timestamp?new Date(m.timestamp).toLocaleString():"")+'</small></article>').join(""):'<div class="empty-state">لا توجد رسائل محفوظة أو لم يصل سجل المحادثة بعد.</div>';const box=$("#messengerMessages");box.scrollTop=box.scrollHeight;}
   async function refresh(){
     try{
-      const [list,requests]=await Promise.all([request("/api/messenger/"+session()+"/"+(folder==="requests"?"threads":folder)),request("/api/messenger/"+session()+"/requests")]);
+      const [list,requests]=await Promise.all([request("/api/messenger/"+session()+"/"+folder),request("/api/messenger/"+session()+"/requests")]);
       managed=new Set((list.managedThreads||requests.managedThreads||[]).map(String));
       showConnection(list.connected||requests.connected,list.updatedAt||requests.updatedAt);
       const action=list.lastAction||requests.lastAction;
