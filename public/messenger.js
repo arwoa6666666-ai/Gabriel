@@ -52,14 +52,14 @@
     lastScan=result;const host=$("#messengerScanResult");if(!host)return;
     if(!result){host.textContent="لم يتم فحص ID بعد.";return;}
     const id=String(result.threadID),enabled=managed.has(id);
-    host.innerHTML='<div><b>'+(result.isGroup?"مجموعة":"محادثة خاصة")+'</b> · '+esc(result.name)+'<br>ID: <code>'+esc(id)+'</code><br>عدد المشاركين: '+esc(result.participantCount)+' · الرسائل المقروءة: '+esc(result.messageCount)+'</div><button type="button" class="soft-button" id="scanManageToggle">'+(enabled?"تعطيل الأوامر":"تفعيل الأوامر")+'</button>';
+    host.innerHTML='<div><b>'+(result.isGroup?"مجموعة":"محادثة خاصة")+'</b> · '+esc(result.name)+'<br>ID: <code>'+esc(id)+'</code><br>معرّفات المشاركين: '+esc((result.participantIDs||[]).join(", ")||"غير متاحة")+'<br>عدد المشاركين: '+esc(result.participantCount)+' · الرسائل المقروءة: '+esc(result.messageCount)+'</div><button type="button" class="soft-button" id="scanManageToggle">'+(enabled?"تعطيل الأوامر":"تفعيل الأوامر")+'</button>';
     $("#scanManageToggle").addEventListener("click",()=>setManaged(id,!managed.has(id)).catch(e=>toast(e.message,true)));
   }
   async function scanId(id){
     await request("/api/messenger/"+session()+"/scan",{method:"POST",body:JSON.stringify({threadID:id})});
     $("#messengerScanResult").textContent="جارٍ فحص المحادثة وقراءة بياناتها…";
     clearInterval(scanTimer);let attempts=0;
-    scanTimer=setInterval(async()=>{try{const data=await request("/api/messenger/"+session()+"/scan?threadID="+encodeURIComponent(id));if(data.result){clearInterval(scanTimer);managed=new Set((await request("/api/messenger/"+session()+"/threads")).managedThreads||[]);renderScanResult(data.result);}}catch(e){clearInterval(scanTimer);toast(e.message,true);}if(++attempts>18){clearInterval(scanTimer);$("#messengerScanResult").textContent="انتهت مهلة الفحص؛ حدّث القائمة وحاول مجدداً."; }},1000);
+    scanTimer=setInterval(async()=>{try{const data=await request("/api/messenger/"+session()+"/scan?threadID="+encodeURIComponent(id));if(data.result){clearInterval(scanTimer);managed=new Set((data.managedThreads||[]).map(String));selected=id;$("#messengerChatHead").innerHTML='<div class="messenger-chat-avatar">✧</div><div><b>'+esc(data.result.name)+'</b><small>'+esc(id)+'</small></div>';$("#messengerMessage").disabled=false;$("#messengerSendForm button").disabled=false;$("#messengerCommand").disabled=!managed.has(id);$("#messengerCommandForm button").disabled=!managed.has(id);renderMessages(data.messages||[]);renderScanResult(data.result);}}catch(e){clearInterval(scanTimer);toast(e.message,true);}if(++attempts>18){clearInterval(scanTimer);$("#messengerScanResult").textContent="انتهت مهلة الفحص؛ حدّث القائمة وحاول مجدداً."; }},1000);
   }
   document.querySelectorAll("[data-messenger-folder]").forEach(b=>b.addEventListener("click",()=>changeFolder(b.dataset.messengerFolder)));
   $("#messengerSession").addEventListener("change",()=>{selected=null;changeFolder(folder);});
