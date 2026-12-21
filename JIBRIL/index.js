@@ -218,7 +218,8 @@ let reportedOnline = false;
 let heartbeat = null;
 let stopped = false;
 let accountHaltScheduled = false;
-const sessionStability = createSessionStabilityGuard({ baseCooldownMs: 15 * 60 * 1000, maxCooldownMs: 60 * 60 * 1000 });
+const previousStatus = readJson(STATUS_FILE, {});
+const sessionStability = createSessionStabilityGuard({ baseCooldownMs: 15 * 60 * 1000, maxCooldownMs: 60 * 60 * 1000, initialState: previousStatus.sessionProtection });
 
 // حفظ الكوكيز المحدّثة حتى تبدأ الجلسة التالية بها بدل القديمة.
 function saveAppState(api) {
