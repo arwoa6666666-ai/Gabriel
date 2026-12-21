@@ -40,4 +40,38 @@ function createSessionStabilityGuard(options = {}) {
   };
 }
 
-module.exports = { createSessionStabilityGuard };
+const SAFE_DURING_COOLDOWN = new Set([
+  "getCurrentUserID", "getAppState", "getThreadInfo", "getThreadList",
+  "getThreadHistory", "getUserInfo", "getUserID", "getUserName",
+  "getFriendsList", "getMessage", "getMessageById", "listenMqtt",
+  "on", "once", "off", "removeListener", "removeAllListeners"
+]);
+
+function createGuardedApi(api, guard) {
+  return new Proxy(api, {
+    get(target, property) {
+      const value = Reflect.get(target, property, target);
+      if (typeof value !== "function") return value;
+      return (...args) => {
+        if (guard.canRun() || SAFE_DURING_COOLDOWN.has(String(property))) {
+          return value.apply(target, args);
+        }
+        const error = Object.assign(new Error("JIBRIL session cooldown is active"), {
+          code: "JIBRIL_SESSION_COOLDOWN"
+        });
+        const callbackIndex = args.findLastIndex(argument => typeof argument === "function");
+        if (callbackIndex >= 0) {
+          queueMicrotask(() => {
+            try { args[callbackIndex](error); } catch {}
+          });
+          return undefined;
+        }
+        const rejected = Promise.reject(error);
+        rejected.catch(() => {});
+        return rejected;
+      };
+    }
+  });
+}
+
+module.exports = { createSessionStabilityGuard, createGuardedApi };
