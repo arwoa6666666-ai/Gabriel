@@ -137,7 +137,7 @@
     "listenTyping": true,
     "selfListen": true,
     "selfListenEvent": true,
-    "autoReconnect": false,
+    "autoReconnect": false
   },
   "whiteListModeThread": {
     "enable": false,
