@@ -98,7 +98,16 @@ function sendMsg(api, text, threadID, replyTo) {
 
 async function getCfg(ctx) {
   const data = (await ctx.loadData()) || {};
-  return data.devil || {};
+  const cfg = data.devil || {};
+  const timer = cfg.timer;
+  // ترحيل المؤقتات القديمة الثابتة بالدقائق إلى نافذة عشوائية تبدأ من 12 ثانية.
+  if (timer && timer.mode === "fixed" && Number(timer.min) >= 60000) {
+    const max = Math.min(86400000, Math.max(tuning.windowMinMs, Number(timer.min)));
+    cfg.timer = { mode: "window", min: Math.min(tuning.windowMinMs, max), max };
+    data.devil = cfg;
+    await ctx.saveData(data);
+  }
+  return cfg;
 }
 
 async function persistRoom(ctx, tid, enabled) {
