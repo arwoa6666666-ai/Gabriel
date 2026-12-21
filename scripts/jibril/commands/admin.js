@@ -96,25 +96,28 @@ function formatTime(value) {
   return Number.isNaN(date.getTime()) ? "UNKNOWN" : date.toISOString().replace("T", " ").slice(0, 16);
 }
 function statusText(api) {
+  const state = getState();
   const status = readJson(path.join(DATA_DIR, `bot-status${SUFFIX}.json`), {});
   const memory = process.memoryUsage();
   const cpu = require("node:os").loadavg().map(value => value.toFixed(2)).join(" / ");
   let botID = "غير متاح";
   try { botID = String(api.getCurrentUserID()); } catch {}
   return [
-    "----------",
-    "[ SYSTEM STATUS ]",
-    "----------",
-    `SESSION : ${SESSION_ID}`,
-    `BOT ID : ${botID}`,
+    "----------", "[ SYSTEM STATUS ]", "----------",
+    `SESSION : ${SESSION_ID}`, `BOT ID : ${botID}`,
     `SESSION STATE : ${status.online === true ? "ONLINE" : "UNKNOWN"}`,
-    `MESSENGER BRIDGE : ${getState().connected === true ? "CONNECTED" : "DISCONNECTED"}`,
+    `MESSENGER BRIDGE : ${state.connected === true ? "CONNECTED" : "DISCONNECTED"}`,
+    `LAST SYNC : ${state.updatedAt ? formatTime(state.updatedAt) : "NEVER"}`,
+    `GROUPS : ${Array.isArray(state.groups) ? state.groups.length : 0}`,
+    `PRIVATE : ${Array.isArray(state.privateThreads) ? state.privateThreads.length : 0}`,
+    `REQUESTS : ${Array.isArray(state.requests) ? state.requests.length : 0}`,
+    `COMMAND THREADS : ${Array.isArray(state.managedThreads) ? state.managedThreads.length : 0}`,
     `UPTIME : ${Math.floor(process.uptime())} seconds`,
     `MEMORY RSS : ${Math.round(memory.rss / 1048576)} MB`,
     `HEAP USED : ${Math.round(memory.heapUsed / 1048576)} MB`,
     `CPU LOAD : ${cpu}`,
-    "----------",
-    "REPLY 0 TO RETURN"
+    ...(state.error ? [`SYNC ERROR : ${String(state.error).slice(0, 130)}`] : []),
+    "----------", "REPLY 0 TO RETURN"
   ].join("\n");
 }
 function getItems(state, kind) {
