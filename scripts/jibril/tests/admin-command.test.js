@@ -30,3 +30,9 @@ test("thread details expose command toggle and scanner actions", () => {
   assert.ok(result.includes("[ 1 ] TOGGLE COMMANDS"));
   assert.ok(result.includes("[ 2 ] SCAN THREAD / HISTORY"));
 });
+test("database search filters by name and ID", () => {
+  const items = [{ threadID: "123456789", name: "Alpha Group" }, { threadID: "987654321", name: "Beta Group" }];
+  const result = admin.listText("GROUP DATABASE", items, { managedThreads: [] }, "groups", 0, "Alpha");
+  assert.ok(result.includes("Alpha Group"));
+  assert.ok(!result.includes("Beta Group"));
+});
