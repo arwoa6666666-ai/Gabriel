@@ -15,7 +15,6 @@ const tuning = {
 };
 
 const UNIT_MS = { s: 1000, c: 60000, d: 60000, m: 60000 };
-const CALL_TIMEOUT = 30000;
 
 const REPEAT_HEADER = "𝗝𝗜𝗕𝗥𝗜𝗟 ⦅🔱⦆";
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -32,40 +31,6 @@ const errText = e => e?.message || e?.error ||
   (typeof e === "string" ? e : "خطأ غير معروف");
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-function callApi(api, name, args) {
-  return new Promise((resolve, reject) => {
-    const fn = api?.[name];
-    if (typeof fn !== "function") {
-      reject(new Error(`المكتبة لا توفر الدالة ${name}`));
-      return;
-    }
-
-    let done = false;
-    const finish = (err, value) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      err ? reject(err) : resolve(value);
-    };
-
-    const timer = setTimeout(
-      () => finish(new Error("انتهت مهلة الطلب")),
-      CALL_TIMEOUT
-    );
-
-    try {
-      const result = fn.call(api, ...args, (err, value) =>
-        finish(err, value)
-      );
-      if (result && typeof result.then === "function") {
-        result.then(value => finish(null, value), finish);
-      }
-    } catch (error) {
-      finish(error);
-    }
-  });
-}
 
 function sendMsg(api, text, threadID, replyTo) {
   return new Promise(resolve => {
@@ -352,29 +317,6 @@ async function enterPause(room) {
   console.log(`[DEVIL] ${room.tid}: توقف مؤقت بعد الصمت`);
 }
 
-async function leaveRoom(room) {
-  if (room.stopped) return;
-
-  const { ctx, tid } = room;
-  stopRoom(tid);
-
-  try {
-    await persistRoom(ctx, tid, false);
-  } catch (error) {
-    console.error(`[DEVIL] تعذر حفظ خروج ${tid}:`, errText(error));
-  }
-
-  try {
-    await callApi(ctx.api, "removeUserFromGroup", [
-      String(ctx.BOT_ID),
-      String(tid)
-    ]);
-    console.log(`[DEVIL] ${tid}: خرج البوت بعد استمرار الصمت`);
-  } catch (error) {
-    console.error(`[DEVIL] تعذر الخروج من ${tid}:`, errText(error));
-  }
-}
-
 function startRoom(ctx, tid, restoredState = {}) {
   tid = String(tid);
   stopRoom(tid);
@@ -408,13 +350,6 @@ function startRoom(ctx, tid, restoredState = {}) {
         now - room.lastHuman >= tuning.silenceMs
       ) {
         await enterPause(room);
-      } else if (
-        room.state === "paused" &&
-        room.pausedAt &&
-        now - room.pausedAt >= tuning.pauseMs
-      ) {
-        await leaveRoom(room);
-        return;
       }
     } catch (error) {
       console.error("[DEVIL] خطأ في المراقبة:", errText(error));
@@ -496,7 +431,7 @@ module.exports = async (
       "12s-1m: فاصل عشوائي تختاره بين 12 ثانية ودقيقة\n" +
       "47s-67s أو 67c-88c: فاصل عشوائي ضمن النطاق\n" +
       "1c: فاصل عشوائي يتغير بعد كل إرسال بين 12 ثانية ودقيقة\n\n" +
-      "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف 16 دقيقة، وبعدها يخرج إن لم يعد النشاط."
+      "بعد 3 دقائق صمت يرسل 3 رسائل، ثم يتوقف مؤقتًا حتى يعود نشاط الأعضاء، ولا يغادر المجموعة تلقائيًا."
     );
   }
 
@@ -589,7 +524,7 @@ module.exports = async (
         0,
         tuning.pauseMs - (Date.now() - room.pausedAt)
       );
-      status = `⏸ توقف مؤقت — الخروج بعد ${Math.ceil(left / 1000)} ثانية إن لم يعد النشاط`;
+      status = `⏸ توقف مؤقت — ينتظر عودة نشاط الأعضاء، ولن يغادر المجموعة`;
     }
 
     return reply(
