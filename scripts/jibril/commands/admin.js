@@ -111,24 +111,50 @@ function statusText(api) {
     "REPLY 0 TO RETURN"
   ].join("\n");
 }
-function listText(title, items, state, kind) {
-  const list = Array.isArray(items) ? items : [];
-  const lines = ["----------", `[ ${title} ]`, "----------", `TOTAL : ${list.length}`];
+function getItems(state, kind) {
+  if (kind === "groups") return Array.isArray(state.groups) ? state.groups : [];
+  if (kind === "private") return Array.isArray(state.privateThreads) ? state.privateThreads : [];
+  return Array.isArray(state.requests) ? state.requests : [];
+}
+function filteredItems(items, query) {
+  const q = String(query || "").trim().toLocaleLowerCase();
+  if (!q) return items;
+  return items.filter(item => [item.name, item.threadID, item.snippet, ...(item.participantIDs || [])].some(value => String(value || "").toLocaleLowerCase().includes(q)));
+}
+function listText(title, items, state, kind, page = 0, query = "") {
+  const list = filteredItems(Array.isArray(items) ? items : [], query);
+  const size = 8, pages = Math.max(1, Math.ceil(list.length / size));
+  const current = Math.min(Math.max(0, Number(page) || 0), pages - 1);
+  const lines = ["----------", "[ " + title + " ]", "----------", "TOTAL : " + list.length, "PAGE : " + (current + 1) + " / " + pages];
+  if (query) lines.push("SEARCH : " + String(query).slice(0, 60));
   if (!list.length) lines.push("NO RECORDS FOUND");
-  for (const [index, item] of list.slice(0, 20).entries()) {
+  for (const [index, item] of list.slice(current * size, current * size + size).entries()) {
     const id = String(item.threadID || "");
     const count = Number(item.participantIDs?.length || item.participantCount || 0);
-    lines.push(
-      "",
-      `[${index + 1}] ${String(item.name || "محادثة بدون اسم").slice(0, 70)}`,
-      `ID : ${id}`,
-      ...(kind === "groups" ? [`MEMBERS : ${count || "UNKNOWN"}`] : []),
-      `COMMANDS : ${isManaged(state, id) ? "ENABLED" : "DISABLED"}`
-    );
+    lines.push("", "[" + (index + 1) + "] " + String(item.name || "محادثة بدون اسم").slice(0, 60),
+      "ID : " + id, ...(kind === "groups" ? ["MEMBERS : " + (count || "UNKNOWN")] : []),
+      "UNREAD : " + Number(item.unreadCount || 0), "COMMANDS : " + (isManaged(state, id) ? "ENABLED" : "DISABLED"));
   }
-  if (list.length > 20) lines.push("", `SHOWING 20 OF ${list.length}`);
-  lines.push("", "REPLY 0 TO RETURN", "----------");
+  lines.push("", "[ N ] NEXT  [ P ] PREVIOUS", "[ S ] SEARCH  [ R ] RESET SEARCH",
+    "REPLY WITH ITEM NUMBER TO OPEN", "REPLY 0 TO MAIN MENU", "----------");
   return lines.join("\n");
+}
+function detailText(item, state, kind) {
+  const id = String(item.threadID || "");
+  const participants = Array.isArray(item.participantIDs) ? item.participantIDs : [];
+  return ["----------", "[ THREAD DETAILS ]", "----------",
+    "NAME : " + String(item.name || "UNKNOWN").slice(0, 90), "ID : " + id,
+    "TYPE : " + (kind === "groups" ? "GROUP" : kind === "private" ? "PRIVATE" : "MESSAGE REQUEST"),
+    "MEMBERS : " + (participants.length || item.participantCount || "UNKNOWN"),
+    "UNREAD : " + Number(item.unreadCount || 0), "LAST MESSAGE : " + String(item.snippet || "NO PREVIEW").replace(/[\\r\\n]+/g, " ").slice(0, 150),
+    "COMMANDS : " + (isManaged(state, id) ? "ENABLED" : "DISABLED"), "----------",
+    "[ 1 ] TOGGLE COMMANDS", "[ 2 ] SCAN THREAD / HISTORY", "[ 0 ] BACK TO LIST", "----------"].join("\n");
+}
+function showList(api, event, senderID, kind, page = 0, query = "") {
+  const state = getState(), items = getItems(state, kind);
+  const title = kind === "groups" ? "GROUP DATABASE" : kind === "private" ? "PRIVATE DATABASE" : "MESSAGE REQUESTS";
+  setFlow(event.threadID, senderID, { step: "list", kind, page, query });
+  return send(api, listText(title, items, state, kind, page, query), event.threadID, event.messageID);
 }
 async function scanText(api, threadID, targetID) {
   let info;
@@ -156,43 +182,13 @@ async function scanText(api, threadID, targetID) {
 }
 async function handleChoice(api, event, senderID, choice) {
   const threadID = String(event.threadID);
-  const state = getState();
-  if (choice === "0") {
-    setFlow(threadID, senderID, { step: "menu" });
-    return send(api, MENU, threadID, event.messageID);
-  }
-  if (choice === "1") {
-    setFlow(threadID, senderID, { step: "menu" });
-    return send(api, statusText(api), threadID, event.messageID);
-  }
-  if (choice === "2") {
-    setFlow(threadID, senderID, { step: "menu" });
-    return send(api, listText("GROUP DATABASE", state.groups, state, "groups"), threadID, event.messageID);
-  }
-  if (choice === "3") {
-    setFlow(threadID, senderID, { step: "menu" });
-    return send(api, listText("PRIVATE DATABASE", state.privateThreads, state, "private"), threadID, event.messageID);
-  }
-  if (choice === "4") {
-    setFlow(threadID, senderID, { step: "menu" });
-    const requests = Array.isArray(state.requests) ? state.requests : [];
-    const lines = ["----------", "[ MESSAGE REQUESTS ]", "----------", `TOTAL : ${requests.length}`];
-    if (!requests.length) lines.push("NO REQUESTS FOUND");
-    for (const [index, item] of requests.slice(0, 20).entries()) {
-      lines.push("", `[${index + 1}] ${String(item.name || "UNKNOWN").slice(0, 70)}`,
-        `ID : ${String(item.threadID || "")}`, `DETAIL : ${String(item.snippet || "NO PREVIEW").slice(0, 140)}`);
-    }
-    lines.push("", "READ ONLY : NO REQUEST WAS ACCEPTED", "REPLY 0 TO RETURN", "----------");
-    return send(api, lines.join("\n"), threadID, event.messageID);
-  }
-  if (choice === "5") {
-    setFlow(threadID, senderID, { step: "scan_id" });
-    return send(api, ["----------", "[ ID SCANNER ]", "SEND A USER / GROUP / THREAD ID", "DIGITS ONLY : 5-30", "REPLY 0 TO RETURN", "----------"].join("\n"), threadID, event.messageID);
-  }
-  if (choice === "6") {
-    setFlow(threadID, senderID, { step: "control_id" });
-    return send(api, ["----------", "[ COMMAND CONTROL ]", "SEND THE TARGET THREAD ID", "REPLY 0 TO RETURN", "----------"].join("\n"), threadID, event.messageID);
-  }
+  if (choice === "0") { setFlow(threadID, senderID, { step: "menu" }); return send(api, MENU, threadID, event.messageID); }
+  if (choice === "1") { setFlow(threadID, senderID, { step: "menu" }); return send(api, statusText(api), threadID, event.messageID); }
+  if (choice === "2") return showList(api, event, senderID, "groups");
+  if (choice === "3") return showList(api, event, senderID, "private");
+  if (choice === "4") return showList(api, event, senderID, "requests");
+  if (choice === "5") { setFlow(threadID, senderID, { step: "scan_id" }); return send(api, ["----------", "[ ID SCANNER ]", "SEND A USER / GROUP / THREAD ID", "DIGITS ONLY : 5-30", "REPLY 0 TO RETURN", "----------"].join("\n"), threadID, event.messageID); }
+  if (choice === "6") { setFlow(threadID, senderID, { step: "control_id" }); return send(api, ["----------", "[ COMMAND CONTROL ]", "SEND THE TARGET THREAD ID", "REPLY 0 TO RETURN", "----------"].join("\n"), threadID, event.messageID); }
   return send(api, MENU, threadID, event.messageID);
 }
 async function handleChat({ api, event, access = {} }) {
@@ -204,10 +200,49 @@ async function handleChat({ api, event, access = {} }) {
   const current = flow[key];
   if (!current) return;
   const body = String(event?.body || "").trim();
-  if (body === "0") return handleChoice(api, event, senderID, "0");
+  const lower = body.toLocaleLowerCase();
+  if (["cancel", "الغاء", "إلغاء", "خروج"].includes(lower)) { setFlow(threadID, senderID, null); return send(api, "ADMIN SESSION CLOSED.", threadID, event.messageID); }
+  if (body === "0") {
+    if (current.step === "detail" || current.step === "search") return showList(api, event, senderID, current.kind, current.page || 0, current.query || "");
+    return handleChoice(api, event, senderID, "0");
+  }
+  if (Date.now() - Number(current.updatedAt || 0) > 15 * 60 * 1000) { setFlow(threadID, senderID, null); return send(api, "ADMIN SESSION EXPIRED. SEND /admin TO OPEN AGAIN.", threadID, event.messageID); }
   if (current.step === "menu") {
     if (/^[1-6]$/.test(body)) return handleChoice(api, event, senderID, body);
-    return send(api, "REPLY WITH 1-6 OR 0", threadID, event.messageID);
+    return send(api, "REPLY WITH 1-6 OR 0. SEND CANCEL TO CLOSE.", threadID, event.messageID);
+  }
+  if (current.step === "list") {
+    const state = getState(), all = filteredItems(getItems(state, current.kind), current.query);
+    const pages = Math.max(1, Math.ceil(all.length / 8));
+    if (lower === "n" || lower === "next") return showList(api, event, senderID, current.kind, Math.min(pages - 1, (current.page || 0) + 1), current.query);
+    if (lower === "p" || lower === "prev") return showList(api, event, senderID, current.kind, Math.max(0, (current.page || 0) - 1), current.query);
+    if (lower === "s" || lower === "search") { setFlow(threadID, senderID, { step: "search", kind: current.kind, page: 0, query: "" }); return send(api, "SEND NAME OR ID TO SEARCH.", threadID, event.messageID); }
+    if (lower === "r" || lower === "reset") return showList(api, event, senderID, current.kind, 0, "");
+    if (/^\\d+$/.test(body)) {
+      const item = all.slice((current.page || 0) * 8, (current.page || 0) * 8 + 8)[Number(body) - 1];
+      if (!item) return send(api, "INVALID ITEM NUMBER. SELECT 1-8.", threadID, event.messageID);
+      setFlow(threadID, senderID, { step: "detail", kind: current.kind, page: current.page || 0, query: current.query || "", targetID: String(item.threadID || "") });
+      return send(api, detailText(item, state, current.kind), threadID, event.messageID);
+    }
+    return send(api, "USE N / P / S / R OR AN ITEM NUMBER.", threadID, event.messageID);
+  }
+  if (current.step === "search") {
+    if (!body) return send(api, "SEARCH TEXT CANNOT BE EMPTY.", threadID, event.messageID);
+    return showList(api, event, senderID, current.kind, 0, body);
+  }
+  if (current.step === "detail") {
+    const state = getState(), item = getItems(state, current.kind).find(value => String(value.threadID) === String(current.targetID));
+    if (!item) return showList(api, event, senderID, current.kind, current.page || 0, current.query || "");
+    if (body === "1") {
+      const managed = new Set((Array.isArray(state.managedThreads) ? state.managedThreads : []).map(String));
+      const enabled = !managed.has(String(current.targetID));
+      if (enabled) managed.add(String(current.targetID)); else managed.delete(String(current.targetID));
+      state.managedThreads = [...managed].slice(-1000); writeJson(STATE_FILE, state);
+      setFlow(threadID, senderID, current);
+      return send(api, detailText(item, getState(), current.kind) + "\\nSTATUS UPDATED : " + (enabled ? "ENABLED" : "DISABLED"), threadID, event.messageID);
+    }
+    if (body === "2") { setFlow(threadID, senderID, { step: "menu" }); return send(api, await scanText(api, current.targetID), threadID, event.messageID); }
+    return send(api, "REPLY 1 TO TOGGLE, 2 TO SCAN, OR 0 TO RETURN.", threadID, event.messageID);
   }
   if (current.step === "scan_id") {
     if (!validId(body)) return send(api, "INVALID ID. SEND 5-30 DIGITS OR REPLY 0.", threadID, event.messageID);
