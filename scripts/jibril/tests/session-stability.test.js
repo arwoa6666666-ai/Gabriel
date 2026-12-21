@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createSessionStabilityGuard } = require("../../../JIBRIL/session-stability");
+const { createSessionStabilityGuard, createGuardedApi } = require("../../../JIBRIL/session-stability");
 
 test("rate-limit activates a cooldown and blocks work until it expires", () => {
   let time = 1000;
@@ -33,4 +33,31 @@ test("repeated signals during one cooldown do not keep extending it", () => {
   guard.pause("rateLimit");
   time += 1000;
   assert.equal(guard.pause("rateLimit").remainingMs, 4000);
+});
+
+test("guard blocks outgoing API calls during cooldown but allows read-only session checks", async () => {
+  const guard = createSessionStabilityGuard({ baseCooldownMs: 5000 });
+  const calls = [];
+  const api = createGuardedApi({
+    sendMessage: (...args) => { calls.push(args); },
+    getAppState: () => [{ key: "c_user" }]
+  }, guard);
+  guard.pause("rateLimit");
+  assert.deepEqual(api.getAppState(), [{ key: "c_user" }]);
+  let callbackError;
+  api.sendMessage("hello", "thread", error => { callbackError = error; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(callbackError.code, "JIBRIL_SESSION_COOLDOWN");
+  assert.equal(calls.length, 0);
+});
+
+test("guarded API resumes outgoing calls when cooldown expires", () => {
+  let time = 1000;
+  const guard = createSessionStabilityGuard({ now: () => time, baseCooldownMs: 1000 });
+  let sent = false;
+  const api = createGuardedApi({ sendMessage: () => { sent = true; } }, guard);
+  guard.pause("rateLimit");
+  time += 1000;
+  api.sendMessage("hello", "thread");
+  assert.equal(sent, true);
 });
