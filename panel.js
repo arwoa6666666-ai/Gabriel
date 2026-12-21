@@ -640,7 +640,7 @@ async function handle(req, res) {
   if (messengerCommandMatch && req.method === "POST") {
     const id = messengerCommandMatch[1], body = await readBody(req);
     const threadID = String(body.threadID || ""), commandText = String(body.command || "").trim();
-    if (!/^\\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
+    if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
     if (!commandText || commandText.length > 1200) return sendJson(res, 400, { error: "اكتب أمراً من 1 إلى 1200 حرف." });
     const queueFile = path.join(DATA_DIR, `messenger-queue-${id}.json`);
     const queue = readJson(queueFile, []);

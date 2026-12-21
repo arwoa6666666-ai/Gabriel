@@ -343,7 +343,7 @@ async function processMessengerQueue() {
       const data = loadData();
       const prefix = String(data.prefix || global.GoatBot?.config?.prefix || "/");
       const source = raw.startsWith(prefix) ? raw.slice(prefix.length).trim() : raw;
-      const parts = source.split(/\\s+/).filter(Boolean);
+      const parts = source.split(/\s+/).filter(Boolean);
       const requested = String(parts.shift() || "").toLowerCase();
       const aliases = { help:"commands",اوامر:"commands",ابتايم:"uptime",uptime:"uptime",بادئة:"prefix",كنيات:"nik",اسم:"nm",اغنية:"song",delete:"unsend",اتوميك:"atomic",اتومك:"atomic" };
       const name = aliases[requested] || requested;
