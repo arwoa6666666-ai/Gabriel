@@ -627,7 +627,7 @@ async function handle(req, res) {
     if (req.method === "GET") return sendJson(res, 200, { disabled: Array.isArray(config.SESSIONS[id].DISABLED_COMMANDS) ? config.SESSIONS[id].DISABLED_COMMANDS : [] });
     if (req.method === "POST") {
       const body = await readBody(req);
-      const allowed = ["commands","prefix","nik","nm","info","unsend","song","addlok","atomic","devil"];
+      const allowed = ["commands","prefix","nik","nm","info","unsend","song","addlok","atomic","devil","admin"];
       const disabled = [...new Set((Array.isArray(body.disabled) ? body.disabled : []).map(String).filter(name => allowed.includes(name)))];
       config.SESSIONS[id].DISABLED_COMMANDS = disabled;
       writeJsonAtomic(configFile, config);
