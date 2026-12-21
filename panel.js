@@ -672,6 +672,7 @@ async function handle(req, res) {
       if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
       return sendJson(res, 200, { result: state.scans?.[threadID] || null, messages: state.history?.[threadID] || [], connected: state.connected, managedThreads: state.managedThreads || [] });
     }
+  }
   if (messengerMatch) {
     const id = messengerMatch[1], action = messengerMatch[2];
     const stateFile = path.join(DATA_DIR, `messenger-state-${id}.json`);
