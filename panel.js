@@ -665,7 +665,11 @@ async function handle(req, res) {
     const state = readJson(stateFile, { threads: [], groups: [], privateThreads: [], requests: [], history: {}, updatedAt: null, connected: false });
     if (req.method === "GET" && ["threads","groups","private","requests"].includes(action)) {
       const items = action === "requests" ? state.requests : action === "groups" ? state.groups : action === "private" ? state.privateThreads : state.threads;
-      return sendJson(res, 200, { items: Array.isArray(items) ? items : [], managedThreads: state.managedThreads || [], connected: state.connected, updatedAt: state.updatedAt, lastAction: state.lastAction || null });
+      const normalized = (Array.isArray(items) ? items : []).map(item => {
+        const threadID = String(item?.threadID || item?.threadId || item?.thread_id || item?.threadFbId || item?.otherUserFbId || item?.id || item?.threadKey?.threadFbId || item?.threadKey?.otherUserFbId || item?.threadKey?.threadID || "");
+        return /^\\d{5,30}$/.test(threadID) ? { ...item, id: threadID, threadID } : null;
+      }).filter(Boolean);
+      return sendJson(res, 200, { items: normalized, managedThreads: state.managedThreads || [], connected: state.connected, updatedAt: state.updatedAt, lastAction: state.lastAction || null });
     }
     if (req.method === "GET" && action === "scan") {
       const threadID = String(url.searchParams.get("threadID") || "");
