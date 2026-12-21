@@ -12,6 +12,7 @@ const { canExecuteCommand, canonicalCommand, ALLOWED_COMMANDS } = require("./com
 const { createCommandSafety } = require("./command-safety");
 const { installThreadOperationGuard } = require("./thread-info-guard");
 const { installTypingDelay } = require("./reply-delay");
+const { createSessionStabilityGuard } = require("./session-stability");
 
 const ROOT = path.resolve(__dirname, "..");
 const DATA_DIR = path.resolve(process.env.JIBRIL_DATA_DIR || ROOT);
@@ -197,6 +198,7 @@ async function jibrilMaybeAutoReact(api, event) {
   ];
 
   setTimeout(async () => {
+    if (!sessionStability.canRun()) return;
     try {
       await api.setMessageReaction(
         emoji,
@@ -216,6 +218,7 @@ let reportedOnline = false;
 let heartbeat = null;
 let stopped = false;
 let accountHaltScheduled = false;
+const sessionStability = createSessionStabilityGuard({ baseCooldownMs: 15 * 60 * 1000, maxCooldownMs: 60 * 60 * 1000 });
 
 // حفظ الكوكيز المحدّثة حتى تبدأ الجلسة التالية بها بدل القديمة.
 function saveAppState(api) {
@@ -241,7 +244,8 @@ function writeBotStatus(online) {
       sessionId: SESSION_ID,
       startedAt: new Date(startedAt).toISOString(),
       updatedAt: new Date().toISOString(),
-      runtime: { node: process.version, platform: os.platform(), arch: os.arch() }
+      runtime: { node: process.version, platform: os.platform(), arch: os.arch() },
+      sessionProtection: sessionStability.snapshot()
     });
   } catch (error) {
     console.error("[جبريل STATUS]", sanitizeLog(error));
@@ -337,7 +341,9 @@ fcaLogin({ appState }, {
       });
     }
     api.on("rateLimit", details => {
-      console.warn("[جبريل RATE LIMIT] أبلغت المكتبة عن حد للطلبات؛ لن يحاول البرنامج تجاوز هذا الحد.", sanitizeLog(details));
+      const state = sessionStability.pause("rateLimit");
+      writeBotStatus(reportedOnline);
+      console.warn("[جبريل SESSION GUARD] تم إيقاف تنفيذ الأوامر والأحداث مؤقتاً بعد حد الطلبات لمدة " + Math.ceil(state.remainingMs / 60000) + " دقيقة. لن يحاول البرنامج تجاوز الحد.", sanitizeLog(details));
     });
   }
 
@@ -345,13 +351,20 @@ fcaLogin({ appState }, {
     if (listenerError) {
       const errorText = sanitizeLog(listenerError);
       console.error("[جبريل MQTT]", errorText);
-      if (/checkpoint|logged.?out|login required|invalid app.?state|session.{0,20}(expired|invalid)|authentication|not authenticated|too many sessions|session limit|rate.?limit|temporarily blocked|\b429\b|\b368\b/i.test(errorText)) {
+      if (/rate.?limit|temporarily blocked|\b429\b|\b368\b/i.test(errorText)) {
+        const state = sessionStability.pause("mqtt-rate-limit");
+        writeBotStatus(reportedOnline);
+        console.warn("[جبريل SESSION GUARD] تهدئة مؤقتة لمدة " + Math.ceil(state.remainingMs / 60000) + " دقيقة.");
+      }
+      if (/checkpoint|logged.?out|login required|invalid app.?state|session.{0,20}(expired|invalid)|authentication|not authenticated|too many sessions|session limit/i.test(errorText)) {
         reportedOnline = false;
         writeBotStatus(false);
       }
       return;
     }
     if (!event) return;
+    // طبقة تهدئة مستقلة: لا أوامر أو تفاعلات أو عمليات Messenger أثناء فترة التقييد.
+    if (!sessionStability.canRun()) return;
 
     if (commands.addlok && typeof commands.addlok.handleGroupLeave === "function") {
       try {
