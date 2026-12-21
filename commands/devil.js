@@ -15,7 +15,7 @@ const tuning = {
   windowMinMs: 12 * 1000,       // أقل فاصل في الوضع العشوائي (مثل 1d): 12 ثانية
 };
 
-const UNIT_MS = { s: 1000, d: 60 * 1000, m: 60 * 1000 };
+const UNIT_MS = { s: 1000, d: 60 * 1000, m: 60 * 1000, c: 60 * 1000 };
 const CALL_TIMEOUT = 30000;
 
 // القروبات الشغالة: threadID -> room
