@@ -11,6 +11,7 @@ const DETAILS = [
   ["addlok", "addlock", "حفظ الحسابات وإضافة حساب واحد عند مغادرة عضو"],
   ["atomic", "اتوميك", "نظام التكرار المستقل"],
   ["devil", "ديفل", "نظام الرسائل والمؤقت دون مغادرة المجموعة"],
+  ["admin", "ادارة", "قائمة إدارة Messenger ذات الخيارات الستة"],
 ];
 
 module.exports = async (api, event, args, startTime, loadData, saveData, timers, config, host, sent, botID, builtins, customs, commands, access = {}) => {

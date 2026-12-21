@@ -38,10 +38,20 @@ function loginWithAccountTxt(file, options = {}) {
       path: cookie.path || "/"
     }));
 
+  // Pass only options supported by fca-nx. GoatBot config files may contain
+  // legacy/comment fields that fca-nx warns about (logLevel, autoMarkDelivery,
+  // notes); those must never be forwarded to setOptions().
+  const supportedOptions = new Set([
+    "forceLogin", "listenEvents", "updatePresence", "listenTyping",
+    "selfListen", "selfListenEvent", "autoReconnect"
+  ]);
+  const cleanOptions = Object.fromEntries(
+    Object.entries(options || {}).filter(([key]) => supportedOptions.has(key))
+  );
   const loginOptions = {
     listenEvents: true,
     selfListen: false,
-    ...options,
+    ...cleanOptions,
     autoReconnect: true
   };
 
@@ -60,19 +70,9 @@ function loginWithAccountTxt(file, options = {}) {
         console.warn("Could not save updated session:", saveError.message);
       }
 
-      // FCA-NX session snapshots are an additional recovery layer; keep this
-      // optional so login still works on builds that do not expose the helper.
-      try {
-        if (typeof api.autoSaveSession === "function") {
-          api.autoSaveSession(file, {
-            interval: 3 * 60 * 1000,
-            backup: true,
-            maxBackups: 5
-          });
-        }
-      } catch (saveError) {
-        console.warn("FCA-NX automatic session backup is unavailable:", saveError.message);
-      }
+      // fca-nx starts its own SessionGuard and writes appstate/cookie backups.
+      // Do not call autoSaveSession here: that initializes a second guard for
+      // the same session and produces a harmless but noisy duplicate-init log.
 
       resolve(api);
     });
