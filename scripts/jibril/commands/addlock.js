@@ -163,8 +163,9 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
     room.accounts = []; room.cursor = 0; writeConfig(data);
     return reply("🧹 تم مسح حسابات ADDLOCK المحفوظة لهذه المجموعة.");
   }
-  if (["link", "links", "uid", "save", "حفظ", "اضافة", "إضافة"].includes(command)) {
-    const rawValues = values.flatMap(value => String(value).split(/[\s,]+/)).filter(Boolean);
+  if (["link", "links", "uid", "save", "حفظ", "اضافة", "إضافة"].includes(command) || ID_RE.test(command) || /^https?:\\/\\//i.test(command)) {
+    const inputValues = ["link", "links", "uid", "save", "حفظ", "اضافة", "إضافة"].includes(command) ? values : rest.slice(offset + 1);
+    const rawValues = inputValues.flatMap(value => String(value).split(/[\\s,]+/)).filter(Boolean);
     if (!rawValues.length) return reply("أرسل UID أو رابط الحساب بعد كلمة link.");
     const existing = new Map(room.accounts.map(item => [item.uid, item]));
     const errors = [];
