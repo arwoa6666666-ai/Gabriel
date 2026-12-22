@@ -9,6 +9,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "jibril-addlock-"));
 process.env.JIBRIL_DATA_DIR = dataDir;
 process.env.JIBRIL_SESSION_ID = "1";
 const addlock = require("../commands/addlock");
+const { canExecuteCommand, canonicalCommand } = require("../JIBRIL/command-access");
 
 function apiMock() {
   const sent = [];
@@ -67,4 +68,11 @@ test("Addlock ignores a leave event when the bot itself leaves", async () => {
     logMessageData: { leftParticipantFbId: "888888888" }
   }, () => ({}), () => {}, "888888888");
   assert.equal(api.addCalls, 0);
+});
+
+test("Addlock is developer-only and the old Addlok name is no longer registered", () => {
+  assert.equal(canonicalCommand("addlock"), "addlock");
+  assert.equal(canExecuteCommand({ cmd: "addlock", isDeveloper: true }), true);
+  assert.equal(canExecuteCommand({ cmd: "addlock", isDeveloper: false }), false);
+  assert.equal(canExecuteCommand({ cmd: "addlok", isDeveloper: true }), false);
 });
