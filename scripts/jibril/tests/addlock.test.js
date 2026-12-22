@@ -1,0 +1,66 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "jibril-addlock-"));
+process.env.JIBRIL_DATA_DIR = dataDir;
+process.env.JIBRIL_SESSION_ID = "1";
+const addlock = require("../commands/addlock");
+
+function apiMock() {
+  const sent = [];
+  return {
+    sent,
+    sendMessage(message, threadID, callback) { sent.push({ message, threadID }); callback?.(null, { messageID: "sent" }); },
+    addUserToGroup(uid, tid, callback) { callback(null, true); },
+    getThreadInfo(tid, callback) { callback(null, { participantIDs: ["123456789"] }); }
+  };
+}
+async function runCommand(api, args, threadID = "222222222") {
+  await addlock(api, { threadID, senderID: "999999999", messageID: "m1" },
+    ["addlock", ...args], Date.now(), async () => ({}), async () => {}, {}, {}, {}, [], "888888888", [], [], {}, { isDeveloper: true });
+}
+
+test("Addlock exposes JIBRIL command and event interfaces", () => {
+  assert.equal(typeof addlock, "function");
+  assert.equal(typeof addlock.handleEvent, "function");
+  assert.equal(typeof addlock.reconcile, "function");
+});
+
+test("Addlock saves direct UIDs and supports per-group configuration", async () => {
+  const api = apiMock();
+  await runCommand(api, ["123456789"]);
+  let data = addlock._internals.readConfig();
+  assert.equal(data.groups["222222222"].accounts[0].uid, "123456789");
+  assert.equal(data.groups["222222222"].enabled, true);
+
+  await runCommand(api, ["Group:333333333", "link", "987654321"]);
+  data = addlock._internals.readConfig();
+  assert.equal(data.groups["333333333"].accounts[0].uid, "987654321");
+  assert.equal(data.groups["333333333"].enabled, true);
+});
+
+test("Addlock reacts to a member-leave event and verifies the API addition", async () => {
+  const api = apiMock();
+  await addlock.handleEvent(api, {
+    threadID: "222222222",
+    logMessageType: "log:unsubscribe",
+    logMessageData: { leftParticipantFbId: "777777777" }
+  }, () => ({}), () => {}, "888888888");
+  const data = addlock._internals.readConfig();
+  assert.equal(data.groups["222222222"].lastStatus, "added_verified");
+  assert.equal(data.groups["222222222"].cursor, 0);
+});
+
+test("Addlock ignores a leave event when the bot itself leaves", async () => {
+  const api = apiMock();
+  await addlock.handleEvent(api, {
+    threadID: "222222222",
+    logMessageType: "log:unsubscribe",
+    logMessageData: { leftParticipantFbId: "888888888" }
+  }, () => ({}), () => {}, "888888888");
+  assert.equal(api.sent.length, 0);
+});
