@@ -222,6 +222,8 @@ function buildPanelStatus(online = true) {
     { id: "role-check", name: "قصر تنفيذ أوامر Messenger على المطورين", enabled: true },
     { id: "event-dedup", name: "تجاهل معرف الرسالة المكرر", enabled: true },
     { id: "command-cooldown", name: "مهلة تنفيذ الأوامر لكل مطور", enabled: true },
+    { id: "operation-guard", name: "تسلسل طلبات المجموعات ومنع تكرار getThreadInfo", enabled: true },
+    { id: "api-backoff", name: "إيقاف مؤقت متدرج عند حظر أو تحديد طلبات Facebook حتى 15 دقيقة", enabled: true },
     { id: "command-length", name: "رفض نص الأمر الطويل جداً", enabled: true },
     { id: "login-backoff", name: "إعادة محاولة الاتصال بتدرّج زمني حتى 15 دقيقة بدلاً من المحاولات المتلاحقة", enabled: true },
     { id: "listener-reuse", name: "إعادة استخدام جلسة FCA الحالية عند انقطاع مستمع الرسائل دون تسجيل دخول جديد", enabled: true },
