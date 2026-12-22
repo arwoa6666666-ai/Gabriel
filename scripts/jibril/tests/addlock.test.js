@@ -47,6 +47,14 @@ test("Addlock saves direct UIDs and supports per-group configuration", async () 
   assert.equal(data.groups["333333333"].enabled, true);
 });
 
+
+test("Addlock splits multiple UIDs supplied in one argument", async () => {
+  const api = apiMock();
+  await runCommand(api, ["123456789 987654321, 555555555"]);
+  const accounts = addlock._internals.readConfig().groups["222222222"].accounts;
+  assert.deepEqual(accounts.map(item => item.uid), ["123456789", "987654321", "555555555"]);
+});
+
 test("Addlock reacts to a member-leave event and verifies the API addition", async () => {
   const api = apiMock();
   await addlock.handleEvent(api, {
