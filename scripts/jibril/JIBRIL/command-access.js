@@ -1,6 +1,6 @@
 "use strict";
 
-const DEVELOPER_COMMANDS = new Set(["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlok", "devil", "admin"]);
+const DEVELOPER_COMMANDS = new Set(["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlock", "devil", "admin"]);
 const ALLOWED_COMMANDS = new Set(DEVELOPER_COMMANDS);
 const COMMAND_ALIASES = new Map([
   ["commands", "commands"], ["help", "commands"], ["اوامر", "commands"], ["الأوامر", "commands"], ["الاوامر", "commands"], ["مساعدة", "commands"],
@@ -10,7 +10,7 @@ const COMMAND_ALIASES = new Map([
   ["info", "info"], ["معلومات", "info"], ["معلوماتي", "info"],
   ["unsend", "unsend"], ["delete", "unsend"], ["حذف", "unsend"],
   ["song", "song"], ["اغنية", "song"], ["أغنية", "song"], ["اغنيه", "song"],
-  ["addlok", "addlok"], ["addlock", "addlok"], ["اضافة", "addlok"], ["إضافة", "addlok"],
+  ["addlock", "addlock"], ["اضافة", "addlock"], ["إضافة", "addlock"],
   ["devil", "devil"], ["ديفل", "devil"],
   ["admin", "admin"], ["ادارة", "admin"], ["إدارة", "admin"]
 ]);
