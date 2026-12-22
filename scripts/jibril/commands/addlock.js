@@ -145,7 +145,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   }
   const room = roomFor(data, targetTid);
   const command = offset ? String(rest[1] || "").toLowerCase() : action;
-  const values = rest.slice(offset + (offset ? 2 : 1));
+  const values = rest.slice(offset + 1);
   if (["on", "تشغيل", "enable"].includes(command)) {
     room.enabled = true; writeConfig(data);
     return reply("✅ ADDLOCK مفعّل لهذه المجموعة.\n" + describeRoom(room, targetTid));
