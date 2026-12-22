@@ -55,7 +55,7 @@ module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
   cfg.busy = true; await saveData(data);
   try {
     const index = Number(cfg.cursor || 0) % list.length, item = list[index];
-    await sleep(5);
+    await sleep(1);
     await call(api, "addUserToGroup", [String(item.uid), tid]);
     cfg.cursor = (index + 1) % list.length; cfg.lastAddedAt = Date.now();
     console.log(`[ADDLOK] Added saved account ${item.uid} after member leave in ${tid}`);
