@@ -187,9 +187,146 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   return reply("أمر غير معروف. اكتب /addlock لعرض الاستخدام.");
 };
 
+const roomQueues = new Map();
+const seenEvents = new Set();
+const MAX_GROUP_MEMBERS = 250;
+const RETRY_MIN_MS = 3000;
+const RETRY_MAX_MS = 30000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function participantIds(info) {
+  if (Array.isArray(info?.participantIDs)) return info.participantIDs.map(String);
+  if (Array.isArray(info?.participants)) return info.participants.map(item => String(item?.userID || item?.id || "")).filter(Boolean);
+  return [];
+}
+function rotateAccount(room, uid) {
+  const index = room.accounts.findIndex(item => String(item.uid) === String(uid));
+  if (index > -1 && room.accounts.length > 1) {
+    const [item] = room.accounts.splice(index, 1);
+    room.accounts.push(item);
+  }
+}
+function scheduleRoomRetry(api, tid, botID, job) {
+  job.retryCount = Number(job.retryCount || 0) + 1;
+  const waitMs = Math.min(RETRY_MAX_MS, RETRY_MIN_MS * (2 ** Math.min(4, job.retryCount - 1)));
+  console.warn("[ADDLOCK] retry scheduled in " + waitMs + "ms for group " + tid + " (attempt " + job.retryCount + ")");
+  const timer = setTimeout(() => {
+    processRoomQueue(api, tid, botID).catch(error => console.error("[ADDLOCK] retry worker:", error.message || error));
+  }, waitMs);
+  timer.unref?.();
+}
+async function processRoomQueue(api, tid, botID) {
+  if (activeRooms.has(tid)) return;
+  const queue = roomQueues.get(tid);
+  if (!queue?.length) { roomQueues.delete(tid); return; }
+  activeRooms.add(tid);
+  try {
+    while (queue.length) {
+      const job = queue[0];
+      const data = readConfig();
+      const room = data.groups[tid];
+      if (!room?.enabled || !Array.isArray(room.accounts) || !room.accounts.length) {
+        queue.shift();
+        continue;
+      }
+      const account = room.accounts[0];
+      const startedAt = process.hrtime.bigint();
+      let beforeInfo;
+      try {
+        beforeInfo = await apiCall(api, "getThreadInfo", [tid], VERIFY_TIMEOUT_MS);
+      } catch (error) {
+        room.lastStatus = "group_info_uncertain";
+        room.lastError = String(error?.message || error).slice(0, 300);
+        writeConfig(data);
+        scheduleRoomRetry(api, tid, botID, job);
+        return;
+      }
+      const beforeMembers = participantIds(beforeInfo);
+      if (beforeMembers.includes(String(account.uid))) {
+        room.accounts = room.accounts.filter(item => String(item.uid) !== String(account.uid));
+        room.lastStatus = "already_member_verified";
+        room.lastAccount = String(account.uid);
+        room.lastAttemptAt = Date.now();
+        room.lastApiMs = Number((Number(process.hrtime.bigint() - startedAt) / 1e6).toFixed(3));
+        room.lastError = null;
+        writeConfig(data);
+        queue.shift();
+        continue;
+      }
+      if (beforeMembers.length >= MAX_GROUP_MEMBERS) {
+        room.lastStatus = "group_full";
+        room.lastError = "group member limit reached";
+        room.lastAttemptAt = Date.now();
+        writeConfig(data);
+        scheduleRoomRetry(api, tid, botID, job);
+        return;
+      }
+      try {
+        await apiCall(api, "addUserToGroup", [String(account.uid), tid], API_TIMEOUT_MS);
+      } catch (addError) {
+        const message = String(addError?.message || addError);
+        if (/already (?:a )?member|already in (?:the )?group|is already in|عضو بالفعل|موجود بالفعل/i.test(message)) {
+          try {
+            const info = await apiCall(api, "getThreadInfo", [tid], VERIFY_TIMEOUT_MS);
+            if (participantIds(info).includes(String(account.uid))) {
+              room.accounts = room.accounts.filter(item => String(item.uid) !== String(account.uid));
+              room.lastStatus = "already_member_verified";
+              room.lastAccount = String(account.uid);
+              room.lastAttemptAt = Date.now();
+              room.lastApiMs = Number((Number(process.hrtime.bigint() - startedAt) / 1e6).toFixed(3));
+              room.lastError = null;
+              writeConfig(data);
+              queue.shift();
+              continue;
+            }
+          } catch (verifyError) {
+            room.lastError = String(verifyError?.message || verifyError).slice(0, 300);
+          }
+        }
+        rotateAccount(room, account.uid);
+        room.lastStatus = "failed";
+        room.lastError = message.slice(0, 300);
+        room.lastAttemptAt = Date.now();
+        room.lastApiMs = Number((Number(process.hrtime.bigint() - startedAt) / 1e6).toFixed(3));
+        writeConfig(data);
+        scheduleRoomRetry(api, tid, botID, job);
+        return;
+      }
+      let confirmed = false;
+      try {
+        const afterInfo = await apiCall(api, "getThreadInfo", [tid], VERIFY_TIMEOUT_MS);
+        confirmed = participantIds(afterInfo).includes(String(account.uid));
+      } catch (verifyError) {
+        room.lastError = String(verifyError?.message || verifyError).slice(0, 300);
+      }
+      room.lastAttemptAt = Date.now();
+      room.lastApiMs = Number((Number(process.hrtime.bigint() - startedAt) / 1e6).toFixed(3));
+      room.lastAccount = String(account.uid);
+      if (confirmed) {
+        room.accounts = room.accounts.filter(item => String(item.uid) !== String(account.uid));
+        room.lastStatus = "added_verified";
+        room.lastError = null;
+        writeConfig(data);
+        console.log("[ADDLOCK] verified and consumed account " + account.uid + "; group=" + tid + "; elapsed=" + room.lastApiMs + "ms");
+        queue.shift();
+        continue;
+      }
+      rotateAccount(room, account.uid);
+      room.lastStatus = "api_completed_unverified";
+      room.lastError = room.lastError || "API returned but membership was not confirmed";
+      writeConfig(data);
+      scheduleRoomRetry(api, tid, botID, job);
+      return;
+    }
+  } finally {
+    activeRooms.delete(tid);
+    if (!queue.length) roomQueues.delete(tid);
+  }
+}
+
 module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
   const tid = String(event?.threadID || "");
-  if (!tid || activeRooms.has(tid)) return;
+  if (!tid) return;
   const eventType = String(event?.logMessageType || "");
   if (!["log:unsubscribe", "log:thread-remove-members"].includes(eventType)) return;
   const removed = event?.logMessageData?.leftParticipantFbId
@@ -198,55 +335,40 @@ module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
     || event?.logMessageData?.removedParticipantFbId;
   const leftUID = String(removed || "");
   if (!leftUID || leftUID === String(botID || "")) return;
+  const eventId = String(event?.messageID || event?.logMessageData?.messageID || "");
+  if (eventId) {
+    const key = tid + ":" + eventId;
+    if (seenEvents.has(key)) return;
+    seenEvents.add(key);
+    if (seenEvents.size > 10000) seenEvents.delete(seenEvents.values().next().value);
+  }
   const data = readConfig();
   const room = data.groups[tid];
   if (!room?.enabled || !Array.isArray(room.accounts) || !room.accounts.length) return;
-  activeRooms.add(tid);
-  const index = Number(room.cursor || 0) % room.accounts.length;
-  const account = room.accounts[index];
-  const startedAt = process.hrtime.bigint();
-  try {
-    await apiCall(api, "addUserToGroup", [String(account.uid), tid], API_TIMEOUT_MS);
-    let confirmed = false;
-    try {
-      const info = await apiCall(api, "getThreadInfo", [tid], VERIFY_TIMEOUT_MS);
-      const participants = info?.participantIDs || info?.participants?.map(item => item?.userID || item?.id) || [];
-      confirmed = Array.isArray(participants) && participants.map(String).includes(String(account.uid));
-    } catch (error) {
-      console.warn("[ADDLOCK] membership verification unavailable:", String(error?.message || error).slice(0, 180));
-    }
-    room.lastAttemptAt = Date.now();
-    room.lastApiMs = Number((Number(process.hrtime.bigint() - startedAt) / 1e6).toFixed(3));
-    room.lastAccount = String(account.uid);
-    room.lastStatus = confirmed ? "added_verified" : "api_completed_unverified";
-    room.lastError = null;
-    if (confirmed) room.cursor = (index + 1) % room.accounts.length;
-    console.log("[ADDLOCK] " + room.lastStatus + "; api=" + room.lastApiMs + "ms; account=" + account.uid + "; group=" + tid);
-  } catch (error) {
-    room.lastAttemptAt = Date.now();
-    room.lastApiMs = Number((Number(process.hrtime.bigint() - startedAt) / 1e6).toFixed(3));
-    room.lastStatus = "failed";
-    room.lastError = String(error?.message || error).slice(0, 300);
-    console.warn("[ADDLOCK] add failed; api=" + room.lastApiMs + "ms; account=" + account.uid + "; group=" + tid + ": " + room.lastError);
-  } finally {
-    activeRooms.delete(tid);
-    try { writeConfig(data); }
-    catch (error) { console.error("[ADDLOCK] unable to persist state:", error.message || error); }
+  const queue = roomQueues.get(tid) || [];
+  if (queue.length >= 500) {
+    console.warn("[ADDLOCK] queue limit reached for group " + tid);
+    return;
   }
+  queue.push({ eventId, leftUID, retryCount: 0, queuedAt: Date.now() });
+  roomQueues.set(tid, queue);
+  return processRoomQueue(api, tid, botID);
 };
 
 module.exports.reconcile = async (api, tid) => {
   const data = readConfig(), room = data.groups[String(tid)];
   if (!room?.enabled || !room.accounts.length) return { ok: false, reason: "not_configured" };
-  const index = Number(room.cursor || 0) % room.accounts.length, account = room.accounts[index];
+  const account = room.accounts[0];
   await apiCall(api, "addUserToGroup", [String(account.uid), String(tid)], API_TIMEOUT_MS);
   const info = await apiCall(api, "getThreadInfo", [String(tid)], VERIFY_TIMEOUT_MS);
-  const participants = info?.participantIDs || info?.participants?.map(item => item?.userID || item?.id) || [];
-  const confirmed = Array.isArray(participants) && participants.map(String).includes(String(account.uid));
+  const confirmed = participantIds(info).includes(String(account.uid));
   if (confirmed) {
-    room.cursor = (index + 1) % room.accounts.length; room.lastStatus = "added_verified";
-    room.lastAccount = String(account.uid); room.lastAttemptAt = Date.now(); writeConfig(data);
+    room.accounts = room.accounts.filter(item => String(item.uid) !== String(account.uid));
+    room.lastStatus = "added_verified";
+    room.lastAccount = String(account.uid);
+    room.lastAttemptAt = Date.now();
+    writeConfig(data);
   }
   return { ok: confirmed, uid: account.uid, verified: confirmed };
 };
-module.exports._internals = { readConfig, writeConfig, resolveProfile, normalizeAccounts, apiCall, activeRooms, CONFIG_FILE };
+module.exports._internals = { readConfig, writeConfig, resolveProfile, normalizeAccounts, apiCall, activeRooms, roomQueues, participantIds, CONFIG_FILE };
