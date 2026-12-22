@@ -20,6 +20,7 @@ const { canExecuteCommand } = require("./JIBRIL/command-access");
 const stats = require("./JIBRIL/stats");
 const { readThread } = require("./JIBRIL/group-info");
 const { getMessengerThreadId } = require("./messenger-id");
+const { installOperationGuard } = require("../../JIBRIL/operation-guard");
 
 const startedAt = Date.now() - process.uptime() * 1000;
 const timers = Object.create(null);
@@ -123,7 +124,7 @@ async function run(name, { api, event, args, commandName }) {
 // حماية كنية حساب البوت في جميع المجموعات، مستقلة عن أمر nik الخاص بالأعضاء.
 const BOT_NICKNAME = "｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪";
 const NICK_GROUP_GAP_MS = 2000;
-const NICK_SWEEP_GAP_MS = 16 * 1000;
+const NICK_SWEEP_GAP_MS = 6 * 60 * 60 * 1000;
 function botNicknameGuardEnabled() {
   const config = readJson(path.join(DATA_DIR, "config.json"));
   const session = config.SESSIONS?.[SESSION_ID] || {};
@@ -216,14 +217,14 @@ function startBotNicknameGuard(api, botID) {
       running = false;
     }
   };
-  const initial = setTimeout(() => run(true), 5000);
+  const initial = setTimeout(() => run(true), 60000);
   initial.unref?.();
   const interval = setInterval(() => {
     const enabled = botNicknameGuardEnabled();
     const reenabled = enabled && !wasEnabled;
     wasEnabled = enabled;
     run(reenabled);
-  }, 10000);
+  }, 60000);
   interval.unref?.();
 }
 
@@ -233,6 +234,7 @@ async function start(api) {
   if (started) return;
   started = true;
   const botID = String(api.getCurrentUserID());
+  installOperationGuard(api, { minGapMs: 1000, maxBackoffMs: 15 * 60 * 1000 });
   const currentData = await loadData();
   if (global.GoatBot?.config && currentData.prefix) global.GoatBot.config.prefix = currentData.prefix;
 
@@ -412,7 +414,7 @@ async function processMessengerQueue() {
 function startMessengerBridge(api) {
   messengerApi = api;
   refreshMessengerLists().catch(() => {});
-  const refreshTimer = setInterval(() => refreshMessengerLists().catch(() => {}), 45000);
+  const refreshTimer = setInterval(() => refreshMessengerLists().catch(() => {}), 5 * 60 * 1000);
   const queueTimer = setInterval(() => processMessengerQueue().catch(() => {}), 1200);
   refreshTimer.unref?.(); queueTimer.unref?.();
 }
