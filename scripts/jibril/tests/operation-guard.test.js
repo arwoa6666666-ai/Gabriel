@@ -55,3 +55,31 @@ test("operation guard keeps callback and promise call styles", async () => {
   });
   assert.equal(callbackResult.threadID, "222222222");
 });
+
+
+test("operation guard serializes addUserToGroup with group reads", async () => {
+  let active = 0;
+  let maxActive = 0;
+  const calls = [];
+  const api = {
+    getThreadInfo(id, callback) {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      calls.push("read");
+      setTimeout(() => { active--; callback(null, { threadID: id }); }, 10);
+    },
+    addUserToGroup(uid, tid, callback) {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      calls.push("add");
+      setTimeout(() => { active--; callback(null, true); }, 10);
+    }
+  };
+  installOperationGuard(api, { minGapMs: 0 });
+  await Promise.all([
+    api.getThreadInfo("123456789"),
+    api.addUserToGroup("987654321", "123456789")
+  ]);
+  assert.equal(maxActive, 1);
+  assert.deepEqual(calls.sort(), ["add", "read"]);
+});
