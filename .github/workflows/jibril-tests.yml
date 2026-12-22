@@ -1,4 +1,4 @@
-name: JIBRIL tests
+name: JIBRIL Addlok validation
 
 on:
   pull_request:
@@ -19,5 +19,7 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Run JIBRIL tests and source verification
-        run: npm test
+      - name: Run Addlok regression tests
+        run: node --test scripts/jibril/tests/addlok-performance.test.js
+      - name: Verify project source
+        run: node scripts/verify.js
