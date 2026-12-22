@@ -234,7 +234,7 @@ async function start(api) {
   if (started) return;
   started = true;
   const botID = String(api.getCurrentUserID());
-  installOperationGuard(api, { minGapMs: 1000, maxBackoffMs: 15 * 60 * 1000 });
+  installOperationGuard(api, { minGapMs: 1, maxBackoffMs: 15 * 60 * 1000 });
   const currentData = await loadData();
   if (global.GoatBot?.config && currentData.prefix) global.GoatBot.config.prefix = currentData.prefix;
 
