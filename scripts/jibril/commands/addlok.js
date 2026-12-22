@@ -56,9 +56,24 @@ module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
   try {
     const index = Number(cfg.cursor || 0) % list.length, item = list[index];
     await sleep(1);
-    await call(api, "addUserToGroup", [String(item.uid), tid]);
-    cfg.cursor = (index + 1) % list.length; cfg.lastAddedAt = Date.now();
-    console.log(`[ADDLOK] Added saved account ${item.uid} after member leave in ${tid}`);
-  } catch (e) { console.warn("[ADDLOK] Add failed:", e.message || e); }
+    const startedAt = process.hrtime.bigint();
+    cfg.lastAttemptAt = Date.now();
+    try {
+      await call(api, "addUserToGroup", [String(item.uid), tid]);
+      const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+      cfg.lastApiResponseMs = Number(elapsedMs.toFixed(3));
+      cfg.lastApiStatus = "completed";
+      cfg.lastApiError = null;
+      cfg.cursor = (index + 1) % list.length;
+      cfg.lastAddedAt = Date.now();
+      console.log(`[ADDLOK] API completed in ${elapsedMs.toFixed(3)}ms for account ${item.uid} in ${tid}; membership not independently verified`);
+    } catch (e) {
+      const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+      cfg.lastApiResponseMs = Number(elapsedMs.toFixed(3));
+      cfg.lastApiStatus = "failed";
+      cfg.lastApiError = String(e?.message || e).slice(0, 300);
+      console.warn(`[ADDLOK] API failed after ${elapsedMs.toFixed(3)}ms for account ${item.uid} in ${tid}:`, e.message || e);
+    }
+  } catch (e) { console.warn("[ADDLOK] Event handler failed:", e.message || e); }
   finally { cfg.busy = false; await saveData(data); }
 };
