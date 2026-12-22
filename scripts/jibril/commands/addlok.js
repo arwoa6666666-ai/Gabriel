@@ -25,7 +25,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   const data = (await loadData()) || {}; data.addlok ||= { list: [], rooms: {} }; data.addlok.list ||= []; data.addlok.rooms ||= {};
   const rest = args.slice(1), action = String(rest[0] || "").toLowerCase();
   const reply = msg => send(api, tid, msg, event.messageID);
-  if (!action) return reply("🔒 ADDLOK للمطور فقط\n/addlok ns ID — حفظ حساب\n/addlok قائمة — عرض المحفوظين\n/addlok on — انتظار خروج عضو وإضافة حساب واحد\n/addlok off — إيقاف الانتظار");
+  if (!action) return reply("🔒 ADDLOK للمطور فقط\n/addlok ns ID — حفظ حساب\n/addlok قائمة — عرض المحفوظين\n/addlok فرمتة — إعادة تعيين الحسابات المحفوظة\n/addlok on — انتظار خروج عضو وإضافة حساب واحد\n/addlok off — إيقاف الانتظار");
   if (["ns", "save"].includes(action)) {
     const ids = rest.slice(1).flatMap(x => String(x).split(/[ ,]+/)).filter(x => ID_RE.test(x));
     const map = new Map(data.addlok.list.filter(x => ID_RE.test(String(x.uid))).map(x => [String(x.uid), x]));
