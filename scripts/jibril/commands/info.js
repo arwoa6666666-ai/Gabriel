@@ -67,49 +67,89 @@ function drawAngel(ctx, cx, cy, scale = 1) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
-  ctx.shadowColor = "rgba(130,205,255,.55)";
-  ctx.shadowBlur = 24;
-  ctx.strokeStyle = "#b9e5ff";
-  ctx.fillStyle = "rgba(174,222,255,.22)";
-  ctx.lineWidth = 5;
-  // Halo
-  ctx.beginPath();
-  ctx.ellipse(0, -112, 42, 12, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  // Wings
+
+  // خلفية هالة سماوية متعددة الطبقات
+  const aura = ctx.createRadialGradient(0, -42, 18, 0, -42, 190);
+  aura.addColorStop(0, "rgba(111,204,255,.32)");
+  aura.addColorStop(.58, "rgba(52,139,226,.13)");
+  aura.addColorStop(1, "rgba(20,65,125,0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath(); ctx.arc(0, -42, 190, 0, Math.PI * 2); ctx.fill();
+
+  // حلقة النور
+  ctx.save();
+  ctx.shadowColor = "#58c5ff"; ctx.shadowBlur = 28;
+  ctx.strokeStyle = "#d8f3ff"; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.ellipse(0, -133, 59, 17, -.08, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(91,190,255,.85)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, -133, 73, 22, -.08, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  // الأجنحة: طبقات ريش كبيرة ثم ريش مفصل
   for (const side of [-1, 1]) {
-    ctx.save();
-    ctx.scale(side, 1);
+    ctx.save(); ctx.scale(side, 1);
+    ctx.shadowColor = "rgba(114,198,255,.45)"; ctx.shadowBlur = 17;
+    const wing = ctx.createLinearGradient(-150, -120, -12, 45);
+    wing.addColorStop(0, "#ffffff"); wing.addColorStop(.42, "#c9eaff"); wing.addColorStop(1, "#559bd8");
+    ctx.fillStyle = wing; ctx.strokeStyle = "#e8f8ff"; ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(-8, -58);
-    ctx.bezierCurveTo(-88, -122, -142, -88, -130, -12);
-    ctx.bezierCurveTo(-100, -35, -74, -18, -52, 4);
-    ctx.bezierCurveTo(-36, -22, -20, -40, -8, -58);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    for (let i = 0; i < 4; i++) {
+    ctx.moveTo(-12, -73);
+    ctx.bezierCurveTo(-72, -142, -164, -139, -178, -62);
+    ctx.bezierCurveTo(-187, -15, -145, 25, -85, 58);
+    ctx.bezierCurveTo(-103, 5, -66, -28, -12, -73);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const x = -22 - i * 13, y = -70 + i * 10;
       ctx.beginPath();
-      ctx.moveTo(-16 - i * 5, -48 + i * 13);
-      ctx.quadraticCurveTo(-76 - i * 9, -94 + i * 10, -116 + i * 6, -26 + i * 4);
-      ctx.stroke();
+      ctx.moveTo(-17, -68 + i * 3);
+      ctx.bezierCurveTo(x - 24, y - 39, x - 63, y - 16, x - 92, y + 25);
+      ctx.quadraticCurveTo(x - 48, y + 5, -17, -54 + i * 4);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? "#d7efff" : "#f8fdff";
+      ctx.fill(); ctx.strokeStyle = "rgba(92,161,220,.6)"; ctx.lineWidth = 1.4; ctx.stroke();
     }
     ctx.restore();
   }
-  // Head and robe
-  ctx.fillStyle = "#e8f6ff";
+
+  // عباءة ملكية زرقاء ودرع فضي
+  const robe = ctx.createLinearGradient(-58, -20, 65, 170);
+  robe.addColorStop(0, "#f7fcff"); robe.addColorStop(.24, "#b7dcf8");
+  robe.addColorStop(.52, "#2867a8"); robe.addColorStop(1, "#071d42");
+  ctx.fillStyle = robe; ctx.strokeStyle = "#e5f7ff"; ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(0, -54, 17, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(-24, -29); ctx.lineTo(-53, 34); ctx.lineTo(-86, 154);
+  ctx.quadraticCurveTo(0, 184, 86, 154); ctx.lineTo(53, 34); ctx.lineTo(24, -29);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // الوجه والرقبة
+  ctx.shadowColor = "rgba(100,190,255,.4)"; ctx.shadowBlur = 12;
+  ctx.fillStyle = "#f2d9cb";
+  ctx.beginPath(); ctx.ellipse(0, -65, 24, 34, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#e8c6b8";
+  ctx.fillRect(-9, -39, 18, 22);
+
+  // شعر داكن متدرج مع خصلات واضحة
+  const hair = ctx.createLinearGradient(-25, -115, 28, -50);
+  hair.addColorStop(0, "#101a31"); hair.addColorStop(.55, "#263b5c"); hair.addColorStop(1, "#080e1c");
+  ctx.fillStyle = hair;
   ctx.beginPath();
-  ctx.moveTo(0, -34);
-  ctx.lineTo(-34, 45);
-  ctx.quadraticCurveTo(0, 62, 34, 45);
-  ctx.closePath();
-  ctx.fill();
+  ctx.moveTo(-26, -65); ctx.quadraticCurveTo(-43, -116, -4, -119);
+  ctx.quadraticCurveTo(35, -123, 29, -78); ctx.lineTo(19, -48);
+  ctx.lineTo(9, -75); ctx.lineTo(-2, -55); ctx.lineTo(-12, -79);
+  ctx.lineTo(-25, -54); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(169,220,255,.8)"; ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath(); ctx.moveTo(-20 + i * 10, -105);
+    ctx.quadraticCurveTo(-10 + i * 8, -83, -18 + i * 11, -67); ctx.stroke();
+  }
+
+  // ياقة فضية وجوهرة زرقاء
+  ctx.strokeStyle = "#eaf8ff"; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-22, -28); ctx.lineTo(0, 8); ctx.lineTo(22, -28); ctx.stroke();
+  ctx.fillStyle = "#69d7ff"; ctx.shadowColor = "#54caff"; ctx.shadowBlur = 20;
+  ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(11, 9); ctx.lineTo(0, 25); ctx.lineTo(-11, 9); ctx.closePath(); ctx.fill();
   ctx.restore();
 }
-
 function drawInfoCard(metrics, started, sessionId) {
   const canvas = createCanvas(1200, 720);
   const ctx = canvas.getContext("2d");
