@@ -66,7 +66,7 @@ module.exports = async function (api, threadModel, userModel, dashBoardModel, gl
                                 "info.js",
                                 "unsend.js",
                                 "song.js",
-                                "addlok.js",
+                                "addlock.js",
                                 "devil.js",
                                 "admin.js"
                         ]);
