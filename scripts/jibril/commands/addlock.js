@@ -165,7 +165,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   }
   if (["link", "links", "uid", "save", "حفظ", "اضافة", "إضافة"].includes(command) || ID_RE.test(command) || command.startsWith("http://") || command.startsWith("https://")) {
     const inputValues = ["link", "links", "uid", "save", "حفظ", "اضافة", "إضافة"].includes(command) ? values : rest.slice(offset);
-    const rawValues = inputValues.flatMap(value => String(value).split(/[\\s,]+/)).filter(Boolean);
+    const rawValues = inputValues.flatMap(value => String(value).split(/[\s,]+/)).filter(Boolean);
     if (!rawValues.length) return reply("أرسل UID أو رابط الحساب بعد كلمة link.");
     const existing = new Map(room.accounts.map(item => [item.uid, item]));
     const errors = [];
