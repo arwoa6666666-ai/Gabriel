@@ -122,8 +122,8 @@ async function run(name, { api, event, args, commandName }) {
 
 // حماية كنية حساب البوت في جميع المجموعات، مستقلة عن أمر nik الخاص بالأعضاء.
 const BOT_NICKNAME = "｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪";
-const NICK_GROUP_GAP_MS = 2000;
-const NICK_SWEEP_GAP_MS = 16 * 1000;
+const NICK_GROUP_GAP_MS = 1200;
+const NICK_SWEEP_GAP_MS = 12 * 60 * 60 * 1000;
 function botNicknameGuardEnabled() {
   const config = readJson(path.join(DATA_DIR, "config.json"));
   const session = config.SESSIONS?.[SESSION_ID] || {};
@@ -150,7 +150,7 @@ async function runBotNicknameSweep(api, botID) {
   if (!botNicknameGuardEnabled()) return;
   const byId = new Map();
   let cursor = null;
-  for (let page = 0; page < 20; page++) {
+  for (let page = 0; page < 1; page++) {
     let batch;
     try { batch = await apiCall(api, "getThreadList", [100, cursor, ["INBOX"]], 45000); }
     catch (error) {
@@ -170,8 +170,9 @@ async function runBotNicknameSweep(api, botID) {
     thread && (thread.isGroup === true ||
       (Array.isArray(thread.participantIDs) && thread.participantIDs.length > 2))
   );
-  console.log("[BOT NICK] فحص " + groups.length + " مجموعة.");
-  for (let index = 0; index < groups.length; index++) {
+  const limitedGroups = groups.slice(0, 25);
+  console.log("[BOT NICK] فحص " + limitedGroups.length + " مجموعة كحد أقصى في كل دورة.");
+  for (let index = 0; index < limitedGroups.length; index++) {
     if (!botNicknameGuardEnabled()) break;
     const threadID = String(groups[index].threadID);
     try {
@@ -196,7 +197,7 @@ async function runBotNicknameSweep(api, botID) {
     } catch (error) {
       console.warn("[BOT NICK] تعذر تحديث مجموعة " + threadID + ":", String(error?.message || error).slice(0, 160));
     }
-    if (index < groups.length - 1) await sleep(NICK_GROUP_GAP_MS);
+    if (index < limitedGroups.length - 1) await sleep(NICK_GROUP_GAP_MS);
   }
 }
 function startBotNicknameGuard(api, botID) {
@@ -273,6 +274,8 @@ const messengerStateFile = path.join(DATA_DIR, `messenger-state-${SESSION_ID}.js
 const messengerQueueFile = path.join(DATA_DIR, `messenger-queue-${SESSION_ID}.json`);
 let messengerApi = null;
 let messengerBusy = false;
+let messengerRefreshFailures = 0;
+let messengerRefreshRetryAt = 0;
 function messengerWrite(value) { writeJson(messengerStateFile, value); }
 async function messengerApiCall(api, method, args, timeoutMs = 25000) {
   return new Promise((resolve, reject) => {
@@ -297,7 +300,7 @@ function normalizeMessengerMessage(item) {
   };
 }
 async function refreshMessengerLists() {
-  if (!messengerApi || messengerBusy) return;
+  if (!messengerApi || messengerBusy || Date.now() < messengerRefreshRetryAt) return;
   const previous = (() => { try { return JSON.parse(fs.readFileSync(messengerStateFile, "utf8")); } catch { return {}; } })();
   try {
     const inbox = await messengerApiCall(messengerApi, "getThreadList", [100, null, ["INBOX"]], 35000);
@@ -317,6 +320,8 @@ async function refreshMessengerLists() {
         snippet: String(item.snippet || item.lastMessage || ""), timestamp: Number(item.timestamp || item.lastMessageTimestamp || item.updatedTime || 0),
         isGroup, participantIDs: participants.map(String), unreadCount: Number(item.unreadCount || 0) };
     };
+    messengerRefreshFailures = 0;
+    messengerRefreshRetryAt = 0;
     const threads = [...map.values()].map(shape).sort((a,b)=>b.timestamp-a.timestamp);
     const requests = [...mapPending.values()].map(shape).sort((a,b)=>b.timestamp-a.timestamp);
     messengerWrite({ ...previous, connected: true, updatedAt: new Date().toISOString(), threads,
@@ -325,6 +330,10 @@ async function refreshMessengerLists() {
       managedThreads: Array.isArray(previous.managedThreads) ? previous.managedThreads : [],
       scans: previous.scans && typeof previous.scans === "object" ? previous.scans : {} });
   } catch (error) {
+    messengerRefreshFailures = Math.min(8, messengerRefreshFailures + 1);
+    const backoffMs = Math.min(30 * 60 * 1000, 60 * 1000 * (2 ** (messengerRefreshFailures - 1)));
+    messengerRefreshRetryAt = Date.now() + backoffMs;
+    console.warn(`[MESSENGER PANEL] مزامنة القوائم فشلت؛ إعادة المحاولة بعد ${Math.round(backoffMs / 60000)} دقيقة.`);
     messengerWrite({ ...previous, connected: false, error: String(error?.message || error).slice(0,180), updatedAt: new Date().toISOString() });
     console.warn("[MESSENGER PANEL] تعذر تحديث المحادثات:", error.message);
   }
@@ -403,7 +412,7 @@ async function processMessengerQueue() {
 function startMessengerBridge(api) {
   messengerApi = api;
   refreshMessengerLists().catch(() => {});
-  const refreshTimer = setInterval(() => refreshMessengerLists().catch(() => {}), 45000);
+  const refreshTimer = setInterval(() => refreshMessengerLists().catch(() => {}), 5 * 60 * 1000);
   const queueTimer = setInterval(() => processMessengerQueue().catch(() => {}), 1200);
   refreshTimer.unref?.(); queueTimer.unref?.();
 }
