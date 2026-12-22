@@ -1,6 +1,5 @@
 "use strict";
 const ID_RE = /^\d{5,25}$/;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 function call(api, name, args) {
   return new Promise((resolve, reject) => {
     if (typeof api?.[name] !== "function") return reject(new Error(`الدالة ${name} غير متاحة`));
@@ -55,7 +54,6 @@ module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
   cfg.busy = true; await saveData(data);
   try {
     const index = Number(cfg.cursor || 0) % list.length, item = list[index];
-    await sleep(1);
     const startedAt = process.hrtime.bigint();
     cfg.lastAttemptAt = Date.now();
     try {
