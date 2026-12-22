@@ -12,11 +12,14 @@ const addlock = require("../commands/addlock");
 
 function apiMock() {
   const sent = [];
+  let infoCalls = 0;
+  let addCalls = 0;
   return {
     sent,
+    get addCalls() { return addCalls; },
     sendMessage(message, threadID, callback) { sent.push({ message, threadID }); callback?.(null, { messageID: "sent" }); },
-    addUserToGroup(uid, tid, callback) { callback(null, true); },
-    getThreadInfo(tid, callback) { callback(null, { participantIDs: ["123456789"] }); }
+    addUserToGroup(uid, tid, callback) { addCalls++; callback(null, true); },
+    getThreadInfo(tid, callback) { infoCalls++; callback(null, { participantIDs: infoCalls === 1 ? [] : ["123456789"] }); }
   };
 }
 async function runCommand(api, args, threadID = "222222222") {
@@ -52,7 +55,8 @@ test("Addlock reacts to a member-leave event and verifies the API addition", asy
   }, () => ({}), () => {}, "888888888");
   const data = addlock._internals.readConfig();
   assert.equal(data.groups["222222222"].lastStatus, "added_verified");
-  assert.equal(data.groups["222222222"].cursor, 0);
+  assert.equal(data.groups["222222222"].accounts.length, 0);
+  assert.equal(api.addCalls, 1);
 });
 
 test("Addlock ignores a leave event when the bot itself leaves", async () => {
@@ -62,5 +66,5 @@ test("Addlock ignores a leave event when the bot itself leaves", async () => {
     logMessageType: "log:unsubscribe",
     logMessageData: { leftParticipantFbId: "888888888" }
   }, () => ({}), () => {}, "888888888");
-  assert.equal(api.sent.length, 0);
+  assert.equal(api.addCalls, 0);
 });
