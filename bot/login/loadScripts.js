@@ -67,8 +67,8 @@ module.exports = async function (api, threadModel, userModel, dashBoardModel, gl
                                 "unsend.js",
                                 "song.js",
                                 "addlok.js",
-                                "atomic.js",
-                                "devil.js"
+                                "devil.js",
+                                "admin.js"
                         ]);
 		const Files = readdirSync(fullPathModules)
 			.filter(file =>
