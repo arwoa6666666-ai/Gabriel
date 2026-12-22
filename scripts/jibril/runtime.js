@@ -122,8 +122,8 @@ async function run(name, { api, event, args, commandName }) {
 
 // حماية كنية حساب البوت في جميع المجموعات، مستقلة عن أمر nik الخاص بالأعضاء.
 const BOT_NICKNAME = "｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪";
-const NICK_GROUP_GAP_MS = 1200;
-const NICK_SWEEP_GAP_MS = 12 * 60 * 60 * 1000;
+const NICK_GROUP_GAP_MS = 2000;
+const NICK_SWEEP_GAP_MS = 16 * 1000;
 function botNicknameGuardEnabled() {
   const config = readJson(path.join(DATA_DIR, "config.json"));
   const session = config.SESSIONS?.[SESSION_ID] || {};
@@ -150,7 +150,7 @@ async function runBotNicknameSweep(api, botID) {
   if (!botNicknameGuardEnabled()) return;
   const byId = new Map();
   let cursor = null;
-  for (let page = 0; page < 1; page++) {
+  for (let page = 0; page < 20; page++) {
     let batch;
     try { batch = await apiCall(api, "getThreadList", [100, cursor, ["INBOX"]], 45000); }
     catch (error) {
@@ -170,8 +170,8 @@ async function runBotNicknameSweep(api, botID) {
     thread && (thread.isGroup === true ||
       (Array.isArray(thread.participantIDs) && thread.participantIDs.length > 2))
   );
-  const limitedGroups = groups.slice(0, 25);
-  console.log("[BOT NICK] فحص " + limitedGroups.length + " مجموعة كحد أقصى في كل دورة.");
+  const limitedGroups = groups;
+  console.log("[BOT NICK] فحص " + limitedGroups.length + " مجموعة في هذه الدورة.");
   for (let index = 0; index < limitedGroups.length; index++) {
     if (!botNicknameGuardEnabled()) break;
     const threadID = String(groups[index].threadID);
@@ -412,7 +412,7 @@ async function processMessengerQueue() {
 function startMessengerBridge(api) {
   messengerApi = api;
   refreshMessengerLists().catch(() => {});
-  const refreshTimer = setInterval(() => refreshMessengerLists().catch(() => {}), 5 * 60 * 1000);
+  const refreshTimer = setInterval(() => refreshMessengerLists().catch(() => {}), 45000);
   const queueTimer = setInterval(() => processMessengerQueue().catch(() => {}), 1200);
   refreshTimer.unref?.(); queueTimer.unref?.();
 }
