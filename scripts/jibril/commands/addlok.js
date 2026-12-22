@@ -38,7 +38,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
     const uid = String(event?.messageReply?.senderID || event?.messageReply?.userID || "");
     return reply(ID_RE.test(uid) ? `🆔 ID: ${uid}` : "رد على رسالة العضو أولاً ثم اكتب /addlok عرض.");
   }
-  if (["فلتر", "clear", "مسح"].includes(action)) { data.addlok.list = []; await saveData(data); return reply("🧹 تم مسح الحسابات المحفوظة."); }
+  if (["فرمتة", "فرمته", "format", "reset", "clear", "مسح"].includes(action)) { data.addlok.list = []; for (const room of Object.values(data.addlok.rooms)) if (room && typeof room === "object") room.cursor = 0; await saveData(data); return reply("🧹 تمت فرمتة Addlok وإعادة تعيين الحسابات المحفوظة. القائمة الآن فارغة."); }
   if (["on", "تشغيل"].includes(action)) { data.addlok.rooms[tid] = { enabled: true, cursor: Number(data.addlok.rooms[tid]?.cursor || 0) }; await saveData(data); return reply("✅ تم تفعيل الانتظار. سيُضاف حساب واحد فقط عند مغادرة عضو، مع مهلة حماية بين المحاولات."); }
   if (["off", "ايقاف", "إيقاف"].includes(action)) { data.addlok.rooms[tid] = { ...(data.addlok.rooms[tid] || {}), enabled: false }; await saveData(data); return reply("🛑 تم إيقاف Addlok في هذه المجموعة."); }
   return reply("أمر غير معروف. استخدم /addlok للمساعدة.");
@@ -55,7 +55,7 @@ module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
   cfg.busy = true; await saveData(data);
   try {
     const index = Number(cfg.cursor || 0) % list.length, item = list[index];
-    await sleep(2500);
+    await sleep(5);
     await call(api, "addUserToGroup", [String(item.uid), tid]);
     cfg.cursor = (index + 1) % list.length; cfg.lastAddedAt = Date.now();
     console.log(`[ADDLOK] Added saved account ${item.uid} after member leave in ${tid}`);
