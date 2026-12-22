@@ -188,6 +188,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
 };
 
 const roomQueues = new Map();
+const roomRetryTimers = new Map();
 const seenEvents = new Set();
 const MAX_GROUP_MEMBERS = 250;
 const RETRY_MIN_MS = 3000;
@@ -210,9 +211,12 @@ function scheduleRoomRetry(api, tid, botID, job) {
   job.retryCount = Number(job.retryCount || 0) + 1;
   const waitMs = Math.min(RETRY_MAX_MS, RETRY_MIN_MS * (2 ** Math.min(4, job.retryCount - 1)));
   console.warn("[ADDLOCK] retry scheduled in " + waitMs + "ms for group " + tid + " (attempt " + job.retryCount + ")");
+  if (roomRetryTimers.has(tid)) return;
   const timer = setTimeout(() => {
+    roomRetryTimers.delete(tid);
     processRoomQueue(api, tid, botID).catch(error => console.error("[ADDLOCK] retry worker:", error.message || error));
   }, waitMs);
+  roomRetryTimers.set(tid, timer);
   timer.unref?.();
 }
 async function processRoomQueue(api, tid, botID) {
@@ -352,6 +356,7 @@ module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
   }
   queue.push({ eventId, leftUID, retryCount: 0, queuedAt: Date.now() });
   roomQueues.set(tid, queue);
+  if (roomRetryTimers.has(tid)) return;
   return processRoomQueue(api, tid, botID);
 };
 
@@ -371,4 +376,4 @@ module.exports.reconcile = async (api, tid) => {
   }
   return { ok: confirmed, uid: account.uid, verified: confirmed };
 };
-module.exports._internals = { readConfig, writeConfig, resolveProfile, normalizeAccounts, apiCall, activeRooms, roomQueues, participantIds, CONFIG_FILE };
+module.exports._internals = { readConfig, writeConfig, resolveProfile, normalizeAccounts, apiCall, activeRooms, roomQueues, roomRetryTimers, participantIds, CONFIG_FILE };
