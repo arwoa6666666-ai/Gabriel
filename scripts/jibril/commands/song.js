@@ -93,7 +93,7 @@ function formatDuration(seconds) {
 async function search(query) {
   const output = await runYtDlp([
     "--dump-single-json",
-    "--flat-playlist",
+    "--no-flat-playlist",
     "--no-warnings",
     "--skip-download",
     "--playlist-end", "10",
