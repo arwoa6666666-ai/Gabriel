@@ -1,5 +1,7 @@
 "use strict";
 const ID_RE = /^\d{5,25}$/;
+const activeRooms = new Set();
+
 function call(api, name, args) {
   return new Promise((resolve, reject) => {
     if (typeof api?.[name] !== "function") return reject(new Error(`الدالة ${name} غير متاحة`));
@@ -42,36 +44,55 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   if (["off", "ايقاف", "إيقاف"].includes(action)) { data.addlok.rooms[tid] = { ...(data.addlok.rooms[tid] || {}), enabled: false }; await saveData(data); return reply("🛑 تم إيقاف Addlok في هذه المجموعة."); }
   return reply("أمر غير معروف. استخدم /addlok للمساعدة.");
 };
+
 module.exports.handleEvent = async (api, event, loadData, saveData, botID) => {
+  const eventStartedAt = process.hrtime.bigint();
   const tid = String(event?.threadID || "");
   if (!tid || event?.logMessageType !== "log:unsubscribe") return;
-  const data = (await loadData()) || {}, cfg = data.addlok?.rooms?.[tid];
+
+  // loadData is synchronous in the JIBRIL runtime; avoid an await/microtask here.
+  const data = loadData() || {};
+  const cfg = data.addlok?.rooms?.[tid];
   if (cfg?.enabled !== true) return;
+
   const left = String(event.logMessageData?.leftParticipantFbId || event.logMessageData?.removedParticipants?.[0]?.userFbId || "");
   if (!left || left === String(botID || "")) return;
+
   const list = Array.isArray(data.addlok?.list) ? data.addlok.list : [];
-  if (!list.length || cfg.busy) return;
-  cfg.busy = true; await saveData(data);
+  if (!list.length || activeRooms.has(tid)) return;
+
+  // A process-local lock is immediate and avoids a disk write before the API request.
+  // Do not trust a persisted busy flag: a process crash could otherwise leave it stuck forever.
+  activeRooms.add(tid);
+  cfg.busy = true;
+  const eventToApiMs = Number(process.hrtime.bigint() - eventStartedAt) / 1e6;
+  const index = Number(cfg.cursor || 0) % list.length;
+  const item = list[index];
+  const apiStartedAt = process.hrtime.bigint();
+  cfg.lastAttemptAt = Date.now();
+
   try {
-    const index = Number(cfg.cursor || 0) % list.length, item = list[index];
-    const startedAt = process.hrtime.bigint();
-    cfg.lastAttemptAt = Date.now();
-    try {
-      await call(api, "addUserToGroup", [String(item.uid), tid]);
-      const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
-      cfg.lastApiResponseMs = Number(elapsedMs.toFixed(3));
-      cfg.lastApiStatus = "completed";
-      cfg.lastApiError = null;
-      cfg.cursor = (index + 1) % list.length;
-      cfg.lastAddedAt = Date.now();
-      console.log(`[ADDLOK] API completed in ${elapsedMs.toFixed(3)}ms for account ${item.uid} in ${tid}; membership not independently verified`);
-    } catch (e) {
-      const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
-      cfg.lastApiResponseMs = Number(elapsedMs.toFixed(3));
-      cfg.lastApiStatus = "failed";
-      cfg.lastApiError = String(e?.message || e).slice(0, 300);
-      console.warn(`[ADDLOK] API failed after ${elapsedMs.toFixed(3)}ms for account ${item.uid} in ${tid}:`, e.message || e);
-    }
-  } catch (e) { console.warn("[ADDLOK] Event handler failed:", e.message || e); }
-  finally { cfg.busy = false; await saveData(data); }
+    await call(api, "addUserToGroup", [String(item.uid), tid]);
+    const apiMs = Number(process.hrtime.bigint() - apiStartedAt) / 1e6;
+    cfg.lastApiResponseMs = Number(apiMs.toFixed(3));
+    cfg.lastEventToApiMs = Number(eventToApiMs.toFixed(3));
+    cfg.lastApiStatus = "completed";
+    cfg.lastApiError = null;
+    cfg.cursor = (index + 1) % list.length;
+    cfg.lastAddedAt = Date.now();
+    console.log(`[ADDLOK] API completed in ${apiMs.toFixed(3)}ms; event-to-API ${eventToApiMs.toFixed(3)}ms; account ${item.uid}; room ${tid}; membership not independently verified`);
+  } catch (e) {
+    const apiMs = Number(process.hrtime.bigint() - apiStartedAt) / 1e6;
+    cfg.lastApiResponseMs = Number(apiMs.toFixed(3));
+    cfg.lastEventToApiMs = Number(eventToApiMs.toFixed(3));
+    cfg.lastApiStatus = "failed";
+    cfg.lastApiError = String(e?.message || e).slice(0, 300);
+    console.warn(`[ADDLOK] API failed after ${apiMs.toFixed(3)}ms; event-to-API ${eventToApiMs.toFixed(3)}ms; account ${item.uid}; room ${tid}:`, e.message || e);
+  } finally {
+    cfg.busy = false;
+    cfg.lastHandlerMs = Number((Number(process.hrtime.bigint() - eventStartedAt) / 1e6).toFixed(3));
+    activeRooms.delete(tid);
+    try { saveData(data); }
+    catch (e) { console.error("[ADDLOK] تعذر حفظ نتيجة المحاولة:", e.message || e); }
+  }
 };

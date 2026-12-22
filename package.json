@@ -54,7 +54,7 @@
     "tinyurl": "^1.1.7",
     "totp-generator": "^0.0.13",
     "websocket-stream": "^5.5.2",
-    "fca-nx": "7.6.9",
+    "fca-nx": "7.8.0",
     "nexus-fca": "3.4.0",
     "@mostakim-fca/v2": "2.2.3"
   },
