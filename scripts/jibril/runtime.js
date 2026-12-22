@@ -26,7 +26,7 @@ const timers = Object.create(null);
 const seenMessages = new Map();
 const MAX_COMMAND_LENGTH = 1200;
 const MAX_SEEN_MESSAGES = 5000;
-const REPLY_TYPING_DELAY_MS = 3000;
+const REPLY_TYPING_DELAY_MS = 700;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function waitBeforeCommandReply(api, threadID) {
