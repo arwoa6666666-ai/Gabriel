@@ -1,0 +1,23 @@
+name: JIBRIL tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [addlok-speed-fca-7.8.0]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Refresh lockfile from package manifest
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run JIBRIL tests and source verification
+        run: npm test
