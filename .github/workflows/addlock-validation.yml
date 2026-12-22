@@ -1,0 +1,27 @@
+name: Addlock regression checks
+
+on:
+  pull_request:
+    paths:
+      - "scripts/jibril/commands/addlock.js"
+      - "scripts/jibril/tests/addlock.test.js"
+      - "scripts/jibril/runtime.js"
+      - "scripts/jibril/JIBRIL/command-access.js"
+      - "scripts/cmds/addlock.js"
+      - "bot/login/loadScripts.js"
+      - ".github/workflows/addlock-validation.yml"
+
+jobs:
+  addlock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --check scripts/jibril/commands/addlock.js
+      - run: node --check scripts/jibril/runtime.js
+      - run: node --check bot/login/loadScripts.js
+      - run: node --test scripts/jibril/tests/addlock.test.js
