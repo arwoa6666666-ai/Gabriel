@@ -2,6 +2,7 @@
 
 const GUARD = Symbol.for("jibril.operationGuard");
 const GUARDED_METHODS = [
+  "addUserToGroup",
   "getThreadInfo",
   "getThreadList",
   "changeNickname",
