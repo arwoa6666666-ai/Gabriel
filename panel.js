@@ -724,8 +724,10 @@ server.listen(PORT, HOST, () => {
   persistPanelStatus(true);
   panelStatusTimer = setInterval(() => persistPanelStatus(true), 5000);
   panelStatusTimer.unref?.();
-  if (String(process.env.AUTO_START_SESSIONS || "false").toLowerCase() !== "false") {
-    SESSION_IDS.filter(id => fs.existsSync(sessionPaths(id).appState)).forEach((id, index) => {
+  if (!["false", "0", "off", ""].includes(String(process.env.AUTO_START_SESSIONS || "false").toLowerCase())) {
+    const requested = String(process.env.AUTO_START_SESSION_IDS || "").split(/[\\s,;]+/).filter(Boolean);
+    const selected = requested.length ? SESSION_IDS.filter(id => requested.includes(id)) : SESSION_IDS;
+    selected.filter(id => fs.existsSync(sessionPaths(id).appState)).forEach((id, index) => {
       const run = () => {
         try { startSession(id); }
         catch (error) { pushLog(id, "panel", `تعذر التشغيل التلقائي: ${error.message}`); }
