@@ -2,9 +2,9 @@
 
 const { createFcaNxCompat } = require("./fca-nx-compat");
 
-const DEFAULT_ENGINE = "fca-nx";
+const DEFAULT_ENGINE = "nexus-fca";
 const MOSTAKIM_ENGINE = "@mostakim-fca/v2";
-const ENGINE_PACKAGES = new Set([DEFAULT_ENGINE, "nexus-fca", MOSTAKIM_ENGINE]);
+const ENGINE_PACKAGES = new Set(["fca-nx", DEFAULT_ENGINE, MOSTAKIM_ENGINE]);
 const ENGINE_ALIASES = new Map([
   ["fca-nx", "fca-nx"],
   ["fcanx", "fca-nx"],
@@ -19,7 +19,7 @@ function normalizeEngineName(value) {
   const key = String(value || DEFAULT_ENGINE).trim().toLowerCase();
   const engine = ENGINE_ALIASES.get(key);
   if (!engine || !ENGINE_PACKAGES.has(engine)) {
-    throw new Error(`Unsupported JIBRIL FCA engine "${String(value)}". Allowed: fca-nx, nexus-fca, mostakim.`);
+    throw new Error(`Unsupported JIBRIL FCA engine "${String(value)}". Allowed: nexus-fca, fca-nx, mostakim.`);
   }
   return engine;
 }
@@ -89,12 +89,13 @@ function loginOptionsFor(engineName, options = {}) {
     const supported = new Set([
       "forceLogin", "listenEvents", "updatePresence", "listenTyping",
       "selfListen", "selfListenEvent", "autoReconnect", "randomUserAgent",
-      "proxy", "autoMarkRead", "autoMarkDelivery", "emitReady", "online",
-      "userAgent", "logLevel", "disablePreflight"
+      "fingerprintLock", "proxy", "autoMarkRead", "autoMarkDelivery", "emitReady",
+      "online", "userAgent", "logLevel", "disablePreflight"
     ]);
     return {
       ...common,
-      randomUserAgent: true,
+      fingerprintLock: true,
+      randomUserAgent: false,
       ...Object.fromEntries(Object.entries(supplied).filter(([key]) => supported.has(key))),
       autoReconnect: true
     };
@@ -227,7 +228,7 @@ async function loginWithFcaEngine(engineName, appState, options = {}, env = proc
     throw new Error(
       "Mostakim FCA is not enabled: its published startup flow automatically runs npm install @mostakim-fca/v2@latest. " +
       "Set JIBRIL_ALLOW_MOSTAKIM_AUTO_UPDATE=1 only if you explicitly accept that package-managed update behavior. " +
-      "FCA-NX 7.8.0 already includes an E2EE bridge, so JIBRIL keeps E2EE on its primary session by default."
+      "Nexus-FCA is JIBRIL's primary engine; FCA-NX remains available as a fallback."
     );
   }
 
