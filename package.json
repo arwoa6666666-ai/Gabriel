@@ -70,7 +70,7 @@
     "start": "node index.js",
     "dev": "node index.js",
     "prod": "node index.js",
-    "test": "node --test scripts/jibril/tests/*.test.js && node scripts/verify.js",
+    "test": "node --test scripts/sifat-migration.test.js && node scripts/verify.js",
     "start:panel": "node index.js"
   },
   "author": "TeamBan",
