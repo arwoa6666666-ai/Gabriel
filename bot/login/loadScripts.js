@@ -59,11 +59,14 @@ module.exports = async function (api, threadModel, userModel, dashBoardModel, gl
 
 		// Load the Sifat Goat Bot command/event tree from the pinned source submodule.
 		// Fall back to the local tree only when the submodule has not been checked out.
-		const sifatModulesRoot = path.join(process.cwd(), "vendor", "sifat-goat-bot", "scripts");
-		const sifatModulesPath = path.join(sifatModulesRoot, folderModules);
-		const localModulesPath = path.join(process.cwd(), "scripts", folderModules);
-		const fullPathModules = path.normalize(existsSync(sifatModulesPath) ? sifatModulesPath : localModulesPath);
-		if (!existsSync(sifatModulesPath)) {
+		const sourceRoots = [
+			path.join(process.cwd(), "vendor", "sifat-goat-bot", "scripts"),
+			"/opt/sifat-goat-bot/scripts"
+		];
+		const sifatModulesRoot = sourceRoots.find(root => existsSync(path.join(root, folderModules)));
+		const sifatModulesPath = sifatModulesRoot ? path.join(sifatModulesRoot, folderModules) : null;
+		const fullPathModules = path.normalize(sifatModulesPath || path.join(process.cwd(), "scripts", folderModules));
+		if (!sifatModulesPath) {
 			throw new Error("Sifat Goat Bot source is not available. Initialize git submodules before starting the bot.");
 		}
 		const Files = readdirSync(fullPathModules)
