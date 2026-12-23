@@ -15,29 +15,29 @@ const {
   loginWithFcaEngine
 } = require("../../../JIBRIL/fca-engine");
 
-test("fca-nx remains the default engine", () => {
-  assert.equal(DEFAULT_ENGINE, "fca-nx");
-  assert.equal(resolveFcaEngine({}), "fca-nx");
+test("Nexus-FCA is the default primary engine", () => {
+  assert.equal(DEFAULT_ENGINE, "nexus-fca");
+  assert.equal(resolveFcaEngine({}), "nexus-fca");
 });
 
-test("per-session engine map selects Nexus without changing the primary session", () => {
+test("per-session engine map can retain FCA-NX as a fallback", () => {
   const env = {
     JIBRIL_SESSION_ID: "2",
-    JIBRIL_FCA_ENGINE_MAP: JSON.stringify({ "1": "fca-nx", "2": "nexus" })
+    JIBRIL_FCA_ENGINE_MAP: JSON.stringify({ "1": "nexus-fca", "2": "fca-nx" })
   };
-  assert.equal(resolveFcaEngine(env), "nexus-fca");
+  assert.equal(resolveFcaEngine(env), "fca-nx");
   assert.equal(resolveFcaEngine({
     JIBRIL_SESSION_ID: "1",
     JIBRIL_FCA_ENGINE_MAP: env.JIBRIL_FCA_ENGINE_MAP
-  }), "fca-nx");
+  }), "nexus-fca");
 });
 
 test("per-process engine override is honored when session map has no entry", () => {
   assert.equal(resolveFcaEngine({
     JIBRIL_SESSION_ID: "2",
-    JIBRIL_FCA_ENGINE: "nexus-fca",
-    JIBRIL_FCA_ENGINE_MAP: JSON.stringify({ "1": "fca-nx" })
-  }), "nexus-fca");
+    JIBRIL_FCA_ENGINE: "fca-nx",
+    JIBRIL_FCA_ENGINE_MAP: JSON.stringify({ "1": "nexus-fca" })
+  }), "fca-nx");
 });
 
 test("invalid engine maps fail closed", () => {
@@ -97,10 +97,11 @@ test("FCA login adapter accepts callback and promise login styles", async () => 
   assert.equal(promiseResult, promiseApi);
 });
 
-test("Nexus login options keep reconnection and random user-agent handling enabled", () => {
+test("Nexus login options keep reconnect and stable fingerprint defaults", () => {
   const options = loginOptionsFor("nexus-fca", { selfListen: true, proxy: "socks5://127.0.0.1:9050" });
   assert.equal(options.autoReconnect, true);
-  assert.equal(options.randomUserAgent, true);
+  assert.equal(options.fingerprintLock, true);
+  assert.equal(options.randomUserAgent, false);
   assert.equal(options.selfListen, true);
   assert.equal(options.proxy, "socks5://127.0.0.1:9050");
 });
