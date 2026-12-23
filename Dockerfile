@@ -28,7 +28,7 @@ RUN apt-get update \
     && git clone --filter=blob:none --no-checkout https://github.com/cybersifat050/sifat-goat-bot.git /opt/sifat-goat-bot \
     && cd /opt/sifat-goat-bot \
     && git sparse-checkout init --no-cone \
-    && git sparse-checkout set --no-cone '/scripts/cmds/' '/scripts/events/' '/utils.js' '/func/' '/languages/' '/database/' '/logger/' '/bot/handler/' '/bot/autoUptime.js' '/bot/custom.js' \
+    && git sparse-checkout set --no-cone '/scripts/cmds/' '/scripts/events/' '/func/' '/languages/' '/database/' '/logger/' '/bot/handler/' '/bot/autoUptime.js' '/bot/custom.js' \
     && git checkout 1b8c799814424cd2b6fdfb8416a1273565a89216 \
     && cd /app \
     && python3 -m venv /opt/yt-dlp \
@@ -40,7 +40,8 @@ RUN npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
     && npm ci --omit=dev --no-audit --no-fund
 
 COPY . .
-RUN mkdir -p /data && chown -R node:node /app /data
+RUN ln -s /app/utils.js /opt/sifat-goat-bot/utils.js \
+    && mkdir -p /data && chown -R node:node /app /data
 
 EXPOSE 3000
 CMD ["sh", "-c", "chown -R node:node \"$JIBRIL_DATA_DIR\" && exec gosu node node index.js"]
