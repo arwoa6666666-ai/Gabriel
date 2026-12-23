@@ -59,7 +59,6 @@ async function loginWithAccountTxt(file, options = {}) {
     (engineConfig.parallelSends ? ` | parallel sends: ${engineConfig.parallelSends}` : "")
   );
 
-  resolve;
   return api;
 }
 
