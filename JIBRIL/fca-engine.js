@@ -100,9 +100,15 @@ function loginOptionsFor(engineName, options = {}) {
     };
   }
 
+  const supported = new Set([
+    "listenEvents", "selfListen", "selfListenEvent", "autoReconnect",
+    "updatePresence", "listenTyping", "autoMarkRead", "autoMarkDelivery",
+    "logLevel", "proxy", "enableTypingIndicator", "typingDuration",
+    "e2eeMemoryOnly"
+  ]);
   return {
     ...common,
-    ...supplied,
+    ...Object.fromEntries(Object.entries(supplied).filter(([key]) => supported.has(key))),
     autoReconnect: true,
     enableE2EE: true
   };
