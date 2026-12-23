@@ -57,23 +57,18 @@ module.exports = async function (api, threadModel, userModel, dashBoardModel, gl
 			setMap = "eventCommands";
 		}
 
-		const fullPathModules = path.normalize(process.cwd() + `/scripts/${folderModules}`);
-		const jibrilCommandFiles = new Set([
-                                "commands.js",
-                                "prefix.js",
-                                "nik.js",
-                                "nm.js",
-                                "info.js",
-                                "unsend.js",
-                                "song.js",
-                                "addlock.js",
-                                "devil.js",
-                                "admin.js"
-                        ]);
+		// Load the Sifat Goat Bot command/event tree from the pinned source submodule.
+		// Fall back to the local tree only when the submodule has not been checked out.
+		const sifatModulesRoot = path.join(process.cwd(), "vendor", "sifat-goat-bot", "scripts");
+		const sifatModulesPath = path.join(sifatModulesRoot, folderModules);
+		const localModulesPath = path.join(process.cwd(), "scripts", folderModules);
+		const fullPathModules = path.normalize(existsSync(sifatModulesPath) ? sifatModulesPath : localModulesPath);
+		if (!existsSync(sifatModulesPath)) {
+			throw new Error("Sifat Goat Bot source is not available. Initialize git submodules before starting the bot.");
+		}
 		const Files = readdirSync(fullPathModules)
 			.filter(file =>
 				file.endsWith(".js") &&
-				(folderModules !== "cmds" || jibrilCommandFiles.has(file)) &&
 				!file.endsWith("eg.js") && // ignore example file
 				(process.env.NODE_ENV == "development" ? true : !file.match(/(dev)\.js$/g)) && // ignore dev file in production mode
 				!configCommands[folderModules == "cmds" ? "commandUnload" : "commandEventUnload"]?.includes(file) // ignore unload command
