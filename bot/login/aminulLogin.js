@@ -1,14 +1,11 @@
 "use strict";
 
 const fs = require("fs-extra");
-const fcaNx = require("fca-nx");
-const login = typeof fcaNx.login === "function"
-  ? fcaNx.login
-  : (typeof fcaNx.default === "function" ? fcaNx.default : fcaNx);
-
-if (typeof login !== "function") {
-  throw new TypeError("fca-nx did not expose a compatible login() function.");
-}
+const {
+  resolveFcaEngine,
+  loginWithFcaEngine,
+  readFcaEngineMetrics
+} = require("../../JIBRIL/fca-engine");
 
 const nameOf = cookie => cookie.key || cookie.name;
 
@@ -26,9 +23,9 @@ function validateAccountTxt(file) {
 
 const getUserIdFromAppState = appState => appState.find(c => nameOf(c) === "c_user")?.value || null;
 
-function loginWithAccountTxt(file, options = {}) {
+async function loginWithAccountTxt(file, options = {}) {
   const check = validateAccountTxt(file);
-  if (!check.valid) return Promise.reject(new Error(check.error));
+  if (!check.valid) throw new Error(check.error);
 
   const appState = JSON.parse(fs.readFileSync(file, "utf8"))
     .map(cookie => ({
@@ -38,45 +35,31 @@ function loginWithAccountTxt(file, options = {}) {
       path: cookie.path || "/"
     }));
 
-  // Pass only options supported by fca-nx. GoatBot config files may contain
-  // legacy/comment fields that fca-nx warns about (logLevel, autoMarkDelivery,
-  // notes); those must never be forwarded to setOptions().
-  const supportedOptions = new Set([
-    "forceLogin", "listenEvents", "updatePresence", "listenTyping",
-    "selfListen", "selfListenEvent", "autoReconnect"
-  ]);
-  const cleanOptions = Object.fromEntries(
-    Object.entries(options || {}).filter(([key]) => supportedOptions.has(key))
+  const engineName = resolveFcaEngine();
+  const api = await loginWithFcaEngine(engineName, appState, options);
+
+  try {
+    const currentState = api.getAppState();
+    if (Array.isArray(currentState)) {
+      fs.writeFileSync(file, JSON.stringify(currentState, null, 2), { mode: 0o600 });
+    }
+  } catch (saveError) {
+    console.warn("Could not save updated session:", saveError.message);
+  }
+
+  if (global.GoatBot) {
+    global.GoatBot.fcaEngine = engineName;
+    global.GoatBot.fcaEngineConfig = api.__jibrilFcaEngineConfig || { engine: engineName };
+    global.GoatBot.getFcaEngineMetrics = () => readFcaEngineMetrics(api, engineName);
+  }
+
+  const engineConfig = api.__jibrilFcaEngineConfig || {};
+  console.info(
+    `[JIBRIL FCA] Engine active: ${engineName}` +
+    (engineConfig.parallelSends ? ` | parallel sends: ${engineConfig.parallelSends}` : "")
   );
-  const loginOptions = {
-    listenEvents: true,
-    selfListen: false,
-    ...cleanOptions,
-    autoReconnect: true
-  };
 
-  return new Promise((resolve, reject) => {
-    login({ appState }, loginOptions, (error, api) => {
-      if (error) return reject(error);
-      if (!api || typeof api.listenMqtt !== "function" || typeof api.getCurrentUserID !== "function") {
-        return reject(new Error("fca-nx login returned an API object missing required Messenger methods."));
-      }
-
-      try {
-        if (typeof api.getAppState === "function") {
-          fs.writeFileSync(file, JSON.stringify(api.getAppState(), null, 2), { mode: 0o600 });
-        }
-      } catch (saveError) {
-        console.warn("Could not save updated session:", saveError.message);
-      }
-
-      // fca-nx starts its own SessionGuard and writes appstate/cookie backups.
-      // Do not call autoSaveSession here: that initializes a second guard for
-      // the same session and produces a harmless but noisy duplicate-init log.
-
-      resolve(api);
-    });
-  });
+  return api;
 }
 
 module.exports = { loginWithAccountTxt, getUserIdFromAppState, validateAccountTxt };

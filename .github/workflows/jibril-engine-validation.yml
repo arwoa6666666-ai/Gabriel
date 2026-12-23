@@ -1,0 +1,34 @@
+name: JIBRIL FCA engine validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "JIBRIL/fca-engine.js"
+      - "JIBRIL/fca-nx-compat.js"
+      - "bot/login/aminulLogin.js"
+      - "bot/login/aminulCompleteLogin.js"
+      - "scripts/jibril/tests/fca-engine.test.js"
+      - ".github/workflows/jibril-engine-validation.yml"
+  push:
+    branches: [feature/fca-engine-routing]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check changed JavaScript
+        run: |
+          node --check JIBRIL/fca-engine.js
+          node --check bot/login/aminulLogin.js
+          node --check bot/login/aminulCompleteLogin.js
+          node --check scripts/jibril/tests/fca-engine.test.js
+          node --check JIBRIL/fca-nx-compat.js
+      - name: Run FCA engine adapter tests
+        run: node --test scripts/jibril/tests/fca-engine.test.js
+      - name: Verify repository syntax and JSON
+        run: node scripts/verify.js
