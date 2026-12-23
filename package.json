@@ -62,8 +62,7 @@
     "string-similarity": "^4.0.4",
     "ws3-fca": "^1.0.0",
     "lodash": "^4.17.21",
-    "mime-db": "^1.54.0",
-    "fast-speedtest-api": "^1.1.0"
+    "mime-db": "^1.54.0"
   },
   "scripts": {
     "build": "echo 'Build completed'",
