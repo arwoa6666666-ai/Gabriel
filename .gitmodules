@@ -1,0 +1,3 @@
+[submodule "vendor/sifat-goat-bot"]
+	path = vendor/sifat-goat-bot
+	url = https://github.com/cybersifat050/sifat-goat-bot.git
