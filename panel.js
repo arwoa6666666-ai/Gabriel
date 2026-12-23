@@ -319,22 +319,35 @@ const lastStartAt = new Map();
 function ensureSifatSessionDirectory(id) {
   if (!fs.existsSync(path.join(SIFAT_SOURCE_DIR, "Goat.js"))) throw new Error("مصدر Sifat Goat Bot غير موجود داخل صورة التشغيل.");
   const runtimeDir = path.join(DATA_DIR, "sifat-sessions", id);
-  if (!fs.existsSync(path.join(runtimeDir, "Goat.js"))) {
-    fs.mkdirSync(path.dirname(runtimeDir), { recursive: true, mode: 0o700 });
+  fs.mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
+
+  // Refresh the program files when the pinned source changes, while preserving
+  // per-session login, settings, command toggles and SQLite database.
+  const sourceVersion = process.env.SIFAT_SOURCE_COMMIT || "1b8c799814424cd2b6fdfb8416a1273565a89216";
+  const markerPath = path.join(runtimeDir, ".sifat-source-commit");
+  const installedVersion = fs.existsSync(markerPath) ? fs.readFileSync(markerPath, "utf8").trim() : "";
+  if (installedVersion !== sourceVersion || !fs.existsSync(path.join(runtimeDir, "Goat.js"))) {
     fs.cpSync(SIFAT_SOURCE_DIR, runtimeDir, {
       recursive: true,
+      force: true,
       filter(sourcePath) {
         const relative = path.relative(SIFAT_SOURCE_DIR, sourcePath).split(path.sep).join("/");
         if (!relative) return true;
         if (relative === "node_modules" || relative.startsWith("node_modules/")) return false;
         if (relative === ".git" || relative.startsWith(".git/")) return false;
         if (/^account(?:\.dev)?\.txt$/i.test(relative) || /^fb_dtsg_data\.json$/i.test(relative)) return false;
-        if (relative === "database/data" || relative.startsWith("database/data/")) return false;
+        if (relative === "config.json" || relative === "configCommands.json") return false;
         if (relative === "config.dev.json" || relative === "configCommands.dev.json") return false;
+        if (relative === "database/data" || relative.startsWith("database/data/")) return false;
         return true;
       }
     });
+    for (const stale of ["account.dev.txt", "fb_dtsg_data.json", "config.dev.json", "configCommands.dev.json"]) {
+      try { fs.rmSync(path.join(runtimeDir, stale), { force: true }); } catch {}
+    }
+    fs.writeFileSync(markerPath, sourceVersion + "\n", { mode: 0o600 });
   }
+
   fs.mkdirSync(path.join(runtimeDir, "database", "data"), { recursive: true, mode: 0o700 });
   const modulesPath = path.join(runtimeDir, "node_modules");
   if (!fs.existsSync(modulesPath)) fs.symlinkSync(path.join(SIFAT_SOURCE_DIR, "node_modules"), modulesPath, "dir");
