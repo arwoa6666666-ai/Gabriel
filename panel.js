@@ -218,7 +218,7 @@ function buildPanelStatus(online = true) {
     { id: "atomic-write", name: "حفظ ملفات الإعدادات بطريقة ذرية", enabled: true },
     { id: "private-files", name: "صلاحيات خاصة لملفات الدخول والبيانات", enabled: true },
     { id: "session-isolation", name: "فصل بيانات وملفات دخول الجلستين", enabled: true },
-    { id: "command-allowlist", name: "تحميل أوامر جبريل المحددة فقط", enabled: true },
+    { id: "command-allowlist", name: "تحميل أوامر Sifat من المصدر المثبّت", enabled: true },
     { id: "role-check", name: "قصر تنفيذ أوامر Messenger على المطورين", enabled: true },
     { id: "event-dedup", name: "تجاهل معرف الرسالة المكرر", enabled: true },
     { id: "command-cooldown", name: "مهلة تنفيذ الأوامر لكل مطور", enabled: true },
@@ -229,7 +229,7 @@ function buildPanelStatus(online = true) {
     { id: "listener-reuse", name: "إعادة استخدام جلسة FCA الحالية عند انقطاع مستمع الرسائل دون تسجيل دخول جديد", enabled: true },
     { id: "auth-stop", name: "إيقاف المحاولات التلقائية عند ظهور تحقق أو مشكلة مصادقة", enabled: true },
     { id: "session-start-cooldown", name: "فاصل أمان بين تشغيل الجلسات وإعادة تشغيلها", enabled: true },
-    { id: "devil-checkpoints", name: "حفظ حالة Devil ومواعيدها لاستعادتها بعد إعادة التشغيل", enabled: true },
+    { id: "devil-checkpoints", name: "حفظ بيانات الجلسات بشكل منفصل", enabled: true },
     { id: "no-dynamic-code", name: "عدم تحميل أكواد تنفيذ عشوائية", enabled: true },
     { id: "cookie-check", name: "عدم استبدال AppState السليم بملف ناقص", enabled: true },
     { id: "request-timeout", name: "مهلة زمنية لطلبات HTTP", enabled: true },
@@ -630,25 +630,6 @@ async function handle(req, res) {
       .map(file => file.slice(0, -3))
       .sort((a, b) => a.localeCompare(b));
     return sendJson(res, 200, { source: "Sifat Goat Bot", count: commands.length, commands });
-  }
-
-  const commandControlMatch = pathname.match(/^\/api\/commands\/([12])$/);
-  if (commandControlMatch) {
-    const id = commandControlMatch[1];
-    const configFile = path.join(DATA_DIR, "config.json");
-    const config = readJson(configFile, {});
-    config.SESSIONS = config.SESSIONS || {};
-    config.SESSIONS[id] = config.SESSIONS[id] || {};
-    if (req.method === "GET") return sendJson(res, 200, { disabled: Array.isArray(config.SESSIONS[id].DISABLED_COMMANDS) ? config.SESSIONS[id].DISABLED_COMMANDS : [] });
-    if (req.method === "POST") {
-      const body = await readBody(req);
-      const allowed = ["commands","prefix","nik","nm","info","unsend","song","addlok","atomic","devil","admin"];
-      const disabled = [...new Set((Array.isArray(body.disabled) ? body.disabled : []).map(String).filter(name => allowed.includes(name)))];
-      config.SESSIONS[id].DISABLED_COMMANDS = disabled;
-      writeJsonAtomic(configFile, config);
-      pushLog(id, "panel", "تم تحديث تفعيل أوامر جبريل.");
-      return sendJson(res, 200, { ok: true, disabled });
-    }
   }
 
   const messengerManagedMatch = pathname.match(/^\/api\/messenger\/([12])\/managed$/);
