@@ -41,7 +41,7 @@ COPY package*.json ./
 RUN npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
     && npm ci --omit=dev --no-audit --no-fund
 COPY . .
-RUN mkdir -p /data && chown -R node:node /app /data /opt/sifat-source
+RUN mkdir -p /data && chown -R node:node /app /data
 
 EXPOSE 3000
 CMD ["sh", "-c", "chown -R node:node \"$JIBRIL_DATA_DIR\" && exec gosu node node index.js"]
