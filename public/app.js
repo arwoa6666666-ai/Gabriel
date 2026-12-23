@@ -1,10 +1,8 @@
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
-const state = { sessions: [], activeLogSession: "1", refreshTimer: null, lastStatus: null };
+const state = { sessions: [], activeLogSession: "1", refreshTimer: null, lastStatus: null, commandCatalog: null, commandCatalogLoading: false };
 const COMMAND_SECTIONS = [
-  { title: "دليل وتشغيل", description: "معلومات جبريل وإعداد بادئة الأوامر", commands: [["/commands", "عرض دليل الأوامر • /help • /اوامر"], ["/uptime", "مدة تشغيل البوت والذاكرة وحمل الجهاز • /ابتايم"], ["/prefix #", "تغيير البادئة إلى الرمز # • /بادئة"]] },
-  { title: "حماية المجموعات", description: "الكنيات واسم المجموعة", commands: [["/nik", "إدارة كنيات أعضاء المجموعة وحمايتها • /كنيات"], ["/nm", "حماية اسم المجموعة • /اسم"]] },
-  { title: "أدوات المطور", description: "أدوات جبريل الإضافية للمطورين المعتمدين", commands: [["/addlok", "إدارة قائمة الحسابات المحفوظة والإضافة عند خروج عضو"], ["/devil", "إعداد إرسال الرسائل بمؤقت • إيقاف واستئناف عند الخمول"], ["/atomic", "نظام تكرار مستقل برسالة ومؤقت وأعضاء محفوظين"], ["/unsend", "حذف رسالة البوت بالرد عليها • /delete"], ["/song", "البحث عن أغنية وإرسالها بصيغة MP3 • /اغنية"]] }
+  { title: "مكتبة Sifat Goat Bot", description: "الأوامر المحمّلة من المصدر المحدد.", commands: [] }
 ];
 
 function escapeHtml(value) {
@@ -54,8 +52,28 @@ function renderSessions() {
 function renderCommandDirectory() {
   const container = document.getElementById("commandDirectory");
   if (!container) return;
+  if (!Array.isArray(state.commandCatalog)) {
+    container.innerHTML = '<div class="terminal-empty">جارٍ تحميل مكتبة أوامر Sifat…</div>';
+    if (!state.commandCatalogLoading) {
+      state.commandCatalogLoading = true;
+      api("/api/commands/catalog").then(data => {
+        state.commandCatalog = Array.isArray(data.commands) ? data.commands : [];
+        state.commandCatalogLoading = false;
+        renderCommandDirectory();
+      }).catch(error => {
+        state.commandCatalogLoading = false;
+        container.innerHTML = `<div class="terminal-empty">${escapeHtml(error.message)}</div>`;
+      });
+    }
+    return;
+  }
   const activePrefix = state.sessions.find(item => item.id === "1")?.prefix || "/";
-  container.innerHTML = COMMAND_SECTIONS.map(section => `<article class="panel-card command-category"><div class="command-category-head"><div><h3>${escapeHtml(section.title)}</h3><p>${escapeHtml(section.description)}</p></div><span>${section.commands.length.toLocaleString("ar-EG")} أوامر</span></div><div class="command-entry-list">${section.commands.map(([command, description]) => `<div class="command-entry"><div><code>${escapeHtml(command.replace(/^\//, activePrefix))}</code><small>${escapeHtml(description)}</small></div><button class="copy-command" type="button" data-copy="${escapeHtml(command.replace(/^\//, activePrefix))}">نسخ</button></div>`).join("")}</div></article>`).join("");
+  const commands = state.commandCatalog;
+  const entries = commands.map(name => {
+    const command = activePrefix + name;
+    return `<div class="command-entry"><div><code>${escapeHtml(command)}</code><small>أمر من مكتبة Sifat Goat Bot</small></div><button class="copy-command" type="button" data-copy="${escapeHtml(command)}">نسخ</button></div>`;
+  }).join("");
+  container.innerHTML = `<article class="panel-card command-category"><div class="command-category-head"><div><h3>مكتبة Sifat Goat Bot</h3><p>الأوامر المحمّلة من المصدر المحدد.</p></div><span>${commands.length.toLocaleString("ar-EG")} أمر</span></div><div class="command-entry-list">${entries}</div></article>`;
 }
 
 function renderProtectionLayers(layers) {
