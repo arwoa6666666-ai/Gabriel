@@ -53,6 +53,30 @@ replaceCredential('scripts/cmds/chipay.js', /const\s+accessToken\s*=\s*["'][^"']
 replaceCredential('scripts/cmds/hack.js', /const\s+fbToken\s*=\s*["'][^"']+["']\s*;/, "const fbToken = encodeURIComponent(process.env.FACEBOOK_GRAPH_APP_TOKEN || '');");
 replaceCredential('scripts/cmds/kola.js', /const\s+accessToken\s*=\s*["'][^"']+["']\s*;/, "const accessToken = encodeURIComponent(process.env.FACEBOOK_GRAPH_APP_TOKEN || '');");
 
+const utilsFile = path.join(root, 'utils.js');
+const utilsOriginal = fs.readFileSync(utilsFile, 'utf8');
+const googleInitPattern = /const \{ clientId, clientSecret, refreshToken, apiKey: googleApiKey \} = gmailAccount;\s*if \(!clientId\) \{[\s\S]*?const driveApi = google\.drive\(\{\s*version:\s*['"]v3['"],\s*auth:\s*oauth2ClientForGGDrive\s*\}\);/;
+const googleOptionalInit = `const { clientId, clientSecret, refreshToken, apiKey: googleApiKey } = gmailAccount;
+const googleDriveConfigured = Boolean(clientId && clientSecret && refreshToken);
+let driveApi = null;
+if (googleDriveConfigured) {
+  const oauth2ClientForGGDrive = new google.auth.OAuth2(clientId, clientSecret, "https://developers.google.com/oauthplayground");
+  oauth2ClientForGGDrive.setCredentials({ refresh_token: refreshToken });
+  driveApi = google.drive({
+    version: 'v3',
+    auth: oauth2ClientForGGDrive
+  });
+}
+const requireGoogleDrive = () => {
+  if (!driveApi) throw new Error("Google Drive integration is not configured; add the SIFAT_GMAIL_* Railway variables to enable it.");
+  return driveApi;
+};`;
+if (!googleInitPattern.test(utilsOriginal)) throw new Error('Could not locate Google Drive OAuth startup gate in utils.js');
+let utilsChanged = utilsOriginal.replace(googleInitPattern, googleOptionalInit);
+utilsChanged = utilsChanged.replace(/driveApi\.files/g, 'requireGoogleDrive().files');
+if (utilsChanged === utilsOriginal) throw new Error('Google Drive optional integration patch was not applied');
+fs.writeFileSync(utilsFile, utilsChanged);
+
 const weatherFile = path.join(root, 'scripts/cmds/weather.js');
 if (fs.existsSync(weatherFile)) {
   const original = fs.readFileSync(weatherFile, 'utf8');
@@ -72,4 +96,4 @@ for (const file of ['account.txt', 'account.dev.txt', 'fb_dtsg_data.json', 'conf
 const databaseDir = path.join(root, 'database', 'data');
 if (fs.existsSync(databaseDir)) fs.rmSync(databaseDir, { recursive: true, force: true });
 fs.mkdirSync(databaseDir, { recursive: true, mode: 0o700 });
-process.stdout.write('Sifat source sanitized; session files and embedded credential values removed.\n');
+process.stdout.write('Sifat source sanitized; optional Google Drive and session/API credentials were isolated.\n');

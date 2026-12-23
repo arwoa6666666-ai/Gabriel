@@ -360,7 +360,13 @@ function applySifatSessionConfig(id) {
   config.security = { ...(config.security || {}), enableOwnerLock: developerIds.length > 0, ownerUID: developerIds[0] || "", ownerIndex: 0 };
   config.facebookAccount = { ...(config.facebookAccount || {}), email: "", password: "", "2FASecret": "", i_user: "", proxy: null, intervalGetNewCookie: null };
   config.credentials = {
-    gmailAccount: { email: "", clientId: "", clientSecret: "", refreshToken: "", apiKey: "" },
+    gmailAccount: {
+      email: process.env.SIFAT_GMAIL_ACCOUNT_EMAIL || "",
+      clientId: process.env.SIFAT_GMAIL_CLIENT_ID || "",
+      clientSecret: process.env.SIFAT_GMAIL_CLIENT_SECRET || "",
+      refreshToken: process.env.SIFAT_GMAIL_REFRESH_TOKEN || "",
+      apiKey: process.env.SIFAT_GOOGLE_API_KEY || ""
+    },
     gRecaptcha: { siteKey: "", secretKey: "" }
   };
   config.dashBoard = { ...(config.dashBoard || {}), enable: false };
