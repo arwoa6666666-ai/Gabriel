@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071a3b">
-  <meta name="description" content="لوحة جبريل الملائكية لإدارة جلسات Messenger ومراقبة أداء النظام.">
-  <title>جبريل — Celestial Console</title>
+  <meta name="description" content="لوحة Sifat Goat Bot الملائكية لإدارة جلسات Messenger ومراقبة أداء النظام.">
+  <title>Sifat Goat Bot — Celestial Console</title>
   <link rel="stylesheet" href="/style.css?v=angel-blue-04">
 </head>
 <body>
@@ -26,8 +26,8 @@
           </svg>
           <span class="seal-star">✦</span>
         </div>
-        <div class="brand-name">جَبرِيل</div>
-        <div class="brand-subtitle">CELESTIAL CONTROL</div>
+        <div class="brand-name">Sifat Goat Bot</div>
+        <div class="brand-subtitle">SIFAT BOT CONTROL CONTROL</div>
         <div class="brand-rule"><i></i><span>✧</span><i></i></div>
       </div>
 
@@ -43,9 +43,9 @@
 
       <div class="sidebar-bottom">
         <div class="side-orbit" aria-hidden="true"><span>✦</span></div>
-        <div class="side-status"><span class="pulse-dot"></span><div><b>مركز جبريل يعمل</b><small>اتصال اللوحة نشط</small></div></div>
+        <div class="side-status"><span class="pulse-dot"></span><div><b>مركز Sifat Goat Bot يعمل</b><small>اتصال اللوحة نشط</small></div></div>
         <div class="public-access-note"><span>ⓘ</span><p>الدخول بلا كلمة مرور. الوصول مباشر دون خطوة تسجيل دخول؛ احتفظ بالرابط لنفسك.</p></div>
-        <div class="side-version">JIBRIL <span>CELESTIAL / 03</span></div>
+        <div class="side-version">SIFAT GOAT BOT <span>SIFAT BOT CONTROL / 03</span></div>
       </div>
     </aside>
 
@@ -53,12 +53,12 @@
       <header class="topbar">
         <div class="topbar-left">
           <div class="mini-seal">✧</div>
-          <div><div class="top-kicker">CELESTIAL OPERATIONS</div><div class="breadcrumbs"><span>جبريل</span><i>／</i><b id="crumbTitle">الرؤية العامة</b></div></div>
+          <div><div class="top-kicker">SIFAT BOT CONTROL OPERATIONS</div><div class="breadcrumbs"><span>Sifat Goat Bot</span><i>／</i><b id="crumbTitle">الرؤية العامة</b></div></div>
         </div>
         <div class="topbar-right">
           <div class="live-indicator"><span class="pulse-dot"></span><span>النظام مباشر</span></div>
           <div class="top-date" id="topDate">--</div>
-          <div class="profile-chip"><span class="profile-avatar">ج</span><div><b>المشغّل</b><small>JIBRIL OPERATOR</small></div></div>
+          <div class="profile-chip"><span class="profile-avatar">S</span><div><b>المشغّل</b><small>SIFAT GOAT BOT OPERATOR</small></div></div>
         </div>
       </header>
 
@@ -69,10 +69,10 @@
           <div class="hero-copy">
             <div class="eyebrow"><span>✦</span> MESSENGER / CONTROL SANCTUM</div>
             <h1>سلامٌ على <em>النظام</em></h1>
-            <p>مساحة هادئة لمراقبة جبريل، وإدارة الجلسات، ومتابعة نبض التشغيل لحظة بلحظة.</p>
+            <p>مساحة هادئة لمراقبة Sifat Goat Bot، وإدارة الجلسات، ومتابعة نبض التشغيل لحظة بلحظة.</p>
             <div class="hero-meta"><span class="meta-dot"></span> آخر تحديث <b id="heroUpdateTime">بانتظار البيانات</b><span class="meta-divider"></span><span>منظومة ثنائية الجلسة</span></div>
           </div>
-          <div class="hero-art angel-portrait" aria-label="ملاك جبريل بأجنحة بيضاء وهالة سماوية">
+          <div class="hero-art angel-portrait" aria-label="ملاك Sifat Goat Bot بأجنحة بيضاء وهالة سماوية">
             <div class="hero-ring ring-a"></div><div class="hero-ring ring-b"></div><div class="hero-ring ring-c"></div>
             <img src="/angel-guardian.svg" alt="ملاك سماوي بأجنحة بيضاء وهالة زرقاء" />
             <span class="angel-caption">MESSENGER OF LIGHT</span>
@@ -113,7 +113,7 @@
         <article class="glass-card protection-card">
           <div class="card-heading"><div class="heading-emblem">❖</div><div><h3>أجنحة الحماية</h3><p>الضوابط الأمنية المفعّلة في النظام.</p></div><span id="protectionCount" class="soft-tag">—</span></div>
           <div id="protectionLayers" class="protection-list"><div class="empty-state">جارٍ قراءة حالة الحماية…</div></div>
-          <button class="soft-button" id="botNickSettingsBtn" type="button">⚙ إعدادات حماية كنية البوت</button>
+          <button class="soft-button" id="botNickSettingsBtn" type="button">⚙ إعدادات المطورين</button>
         </article>
       </section>
 
@@ -125,18 +125,15 @@
 
 
       <section id="messengerView" class="view-section hidden">
-        <div class="page-heading"><div class="eyebrow">LIVE MESSENGER / INBOX</div><h1>مركز <em>Messenger</em></h1><p>المحادثات الواردة وطلبات المراسلة للمجموعات، مع فتح المحادثة والرد من حساب الجلسة.</p></div>
-        <div class="messenger-toolbar"><div class="messenger-session"><label for="messengerSession">الحساب</label><select id="messengerSession"><option value="1">الجلسة الأولى</option><option value="2">الجلسة الثانية</option></select></div><div class="messenger-tabs"><button class="active" data-messenger-folder="threads">الكل</button><button data-messenger-folder="groups">القروبات</button><button data-messenger-folder="private">الخاص</button><button data-messenger-folder="requests">الطلبات</button></div><span id="messengerConnection" class="soft-tag">جارٍ الاتصال</span><button id="messengerRefresh" class="soft-button">⟳ تحديث</button></div>
-        <article class="glass-card messenger-admin-card"><div class="card-heading"><div class="heading-emblem">⌕</div><div><h3>إدارة وفحص المحادثات</h3><p>يعرض جبريل القروبات والخاص تلقائياً، ويمكنك فحص أي ID يدويًا.</p></div></div><form id="messengerScanForm" class="messenger-compose"><input id="messengerScanId" inputmode="numeric" pattern="[0-9]{5,30}" placeholder="أدخل ID شخص أو مجموعة للفحص" required><button type="submit">فحص ID</button></form><div id="messengerScanResult" class="field-hint">نتيجة الفحص ستظهر هنا، مع خيار تفعيل أوامر جبريل لهذا الهدف.</div></article>
-        <div class="messenger-layout">
-          <aside class="glass-card messenger-list-card"><div class="messenger-list-head"><b id="messengerListTitle">المحادثات</b><span id="messengerCount">0</span></div><div id="messengerList" class="messenger-list"><div class="empty-state">شغّل جلسة Messenger لعرض المحادثات.</div></div></aside>
-          <section class="glass-card messenger-chat-card"><div id="messengerChatHead" class="messenger-chat-head"><div class="messenger-chat-avatar">✧</div><div><b>اختر محادثة</b><small>ستظهر الرسائل هنا</small></div></div><div id="messengerMessages" class="messenger-messages"><div class="empty-state">اختر محادثة أو مجموعة من القائمة.</div></div><form id="messengerSendForm" class="messenger-compose"><input id="messengerMessage" maxlength="5000" autocomplete="off" placeholder="اكتب رسالتك…" disabled><button type="submit" disabled>إرسال ←</button></form><form id="messengerCommandForm" class="messenger-compose messenger-command-compose"><input id="messengerCommand" maxlength="1200" autocomplete="off" placeholder="نفّذ أمراً في المحادثة المفعّلة…" disabled><button type="submit" disabled>تنفيذ الأمر ⌘</button></form></section>
-        </div>
-        <div class="field-hint">طلبات المراسلة تُعرض من مجلدي PENDING وOTHER حسب ما يتيحه FCA. فتح الطلب يعرض المحادثة؛ قبول الطلب يدويًا قد لا يكون مدعومًا في إصدار المكتبة.</div>
+        <div class="page-heading"><div class="eyebrow">SIFAT GOAT BOT / MESSENGER</div><h1>مركز <em>Messenger</em></h1><p>تشغيل الحسابات وإدارة أوامر Sifat من لوحة التحكم.</p></div>
+        <article class="glass-card messenger-admin-card">
+          <div class="card-heading"><div class="heading-emblem">✧</div><div><h3>تشغيل Sifat داخل Messenger</h3><p>يعمل البوت وأوامره الأصلية من حساب Messenger الذي ترفعه في صفحة الجلسات.</p></div></div>
+          <p>تصفح المحادثات وطلبات المراسلة وإرسال الرسائل من داخل هذه اللوحة غير موصول في هذا الدمج. استخدم تطبيق Messenger نفسه للمحادثات، واستخدم صفحة مكتبة الأوامر لإدارة أوامر Sifat.</p>
+        </article>
       </section>
 
       <section id="commandsView" class="view-section hidden">
-        <div class="page-heading"><div class="eyebrow">THE COMMAND CODEX</div><h1>مكتبة <em>الأوامر</em></h1><p>مرجع سريع لأوامر جبريل والاختصارات المتاحة للمطورين المسجلين.</p></div>
+        <div class="page-heading"><div class="eyebrow">THE COMMAND CODEX</div><h1>مكتبة <em>الأوامر</em></h1><p>مرجع سريع لأوامر Sifat Goat Bot والاختصارات المتاحة للمطورين المسجلين.</p></div>
         <div id="commandDirectory" class="command-category-grid"></div><article class="glass-card command-control-card"><div class="card-heading"><div class="heading-emblem">⌘</div><div><h3>تفعيل وتعطيل الأوامر</h3><p>الإعداد مستقل لكل جلسة ولا يحذف الأمر من ملفات البوت.</p></div></div><div class="messenger-session"><label for="commandControlSession">الحساب</label><select id="commandControlSession"><option value="1">الجلسة الأولى</option><option value="2">الجلسة الثانية</option></select></div><div id="commandControls" class="command-control-list">جارٍ تحميل إعدادات الأوامر…</div><button id="saveCommandControls" class="soft-button" type="button">حفظ التغييرات</button></article>
         <article class="glass-card guide-card"><div class="guide-medallion">✧</div><div><b>ملاحظة الاستخدام</b><p>استخدم البادئة الحالية قبل الأمر. صلاحيات المطور يجري التحقق منها داخل البوت، ولا تتحول أوامر الدردشة إلى صلاحيات للوحة التحكم.</p></div></article>
       </section>
@@ -158,13 +155,13 @@
         <article class="glass-card music-guide"><div class="card-heading"><div class="heading-emblem">♫</div><div><h3>حالة أدوات الصوت</h3><p>فحص المتطلبات على الخادم.</p></div><span id="musicReadyBadge" class="soft-tag">جارٍ الفحص</span></div><p>تعرض هذه الصفحة حالة الأدوات المثبتة فقط. استخدم أمر الأغنية من داخل Messenger.</p><div class="field-hint">يعتمد التشغيل الكامل على yt-dlp وFFmpeg. يتم حذف الملفات الصوتية المؤقتة بعد محاولة الإرسال.</div><button class="soft-button" id="refreshMusicBtn">⟳ فحص المتطلبات</button></article>
       </section>
 
-      <footer class="page-footer"><span>✧ جَبرِيل · CELESTIAL CONSOLE</span><span>CRAFTED FOR QUIET, STEADY CONNECTIONS</span><b>✦</b></footer>
+      <footer class="page-footer"><span>✧ Sifat Goat Bot · SIFAT BOT CONTROL CONSOLE</span><span>CRAFTED FOR QUIET, STEADY CONNECTIONS</span><b>✦</b></footer>
     </main>
   </div>
 
   <div id="modalBackdrop" class="modal-backdrop hidden"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><div><div class="eyebrow" id="modalEyebrow">SESSION SETTINGS</div><h2 id="modalTitle">إعدادات الجلسة</h2></div><button class="modal-close" id="modalClose" aria-label="إغلاق">×</button></div><div id="modalContent"></div></div></div>
   <div id="toastArea" class="toast-area" aria-live="polite"></div>
   <script src="/app.js" defer></script>
-  <script src="/messenger.js" defer></script>
+  
 </body>
 </html>

@@ -30,11 +30,15 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
 const SESSION_IDS = ["1", "2"];
 const PANEL_STARTED_AT = Date.now();
-const PANEL_STATUS_FILE = path.join(DATA_DIR, "jibril-panel-status.json");
+const PANEL_STATUS_FILE = path.join(DATA_DIR, "sifat-panel-status.json");
 let panelStatusTimer = null;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const processes = new Map();
 const output = new Map(SESSION_IDS.map(id => [id, []]));
+const SIFAT_BRAND = "Sifat Goat Bot";
+const SIFAT_SOURCE_DIR = path.resolve(process.env.SIFAT_SOURCE_DIR || "/opt/sifat-source");
+const SIFAT_NODE_BINARY = path.resolve(process.env.SIFAT_NODE_BINARY || "/opt/node22/node");
+let panelShuttingDown = false;
 
 
 function sessionPaths(id) {
@@ -70,16 +74,16 @@ function migratePanelConfig() {
   for (const key of retired) {
     if (Object.prototype.hasOwnProperty.call(config, key)) { delete config[key]; changed = true; }
   }
-  if (config.BOT_NAME !== "جبريل") { config.BOT_NAME = "جبريل"; changed = true; }
-  if (config.DEV_NAME !== "جبريل") { config.DEV_NAME = "جبريل"; changed = true; }
+  if (config.BOT_NAME !== SIFAT_BRAND) { config.BOT_NAME = SIFAT_BRAND; changed = true; }
+  if (config.DEV_NAME !== SIFAT_BRAND) { config.DEV_NAME = SIFAT_BRAND; changed = true; }
   if (config.SESSIONS && typeof config.SESSIONS === "object" && !Array.isArray(config.SESSIONS)) {
     for (const session of Object.values(config.SESSIONS)) {
       if (!session || typeof session !== "object" || Array.isArray(session)) continue;
       for (const key of retired) {
         if (Object.prototype.hasOwnProperty.call(session, key)) { delete session[key]; changed = true; }
       }
-      if (session.BOT_NAME !== "جبريل") { session.BOT_NAME = "جبريل"; changed = true; }
-      if (session.DEV_NAME !== "جبريل") { session.DEV_NAME = "جبريل"; changed = true; }
+      if (session.BOT_NAME !== SIFAT_BRAND) { session.BOT_NAME = SIFAT_BRAND; changed = true; }
+      if (session.DEV_NAME !== SIFAT_BRAND) { session.DEV_NAME = SIFAT_BRAND; changed = true; }
     }
   }
   if (changed) writeJsonAtomic(CONFIG_FILE, config);
@@ -189,7 +193,7 @@ function getStatus(id) {
     startedAt,
     uptimeSeconds: isRunning ? Math.max(0, Math.floor((Date.now() - child.startedMs) / 1000)) : 0,
     appStateExists: fs.existsSync(paths.appState),
-    prefix: (() => { const saved = readJson(paths.data, {}); const value = String(saved.prefix || "/"); return value.length <= 5 && value.length > 0 && !/\s/.test(value) ? value : "/"; })(),
+    prefix: (() => { const runtimeConfig = readJson(path.join(DATA_DIR, "sifat-sessions", id, "config.json"), readJson(path.join(SIFAT_SOURCE_DIR, "config.json"), {})); const value = String(runtimeConfig.prefix || "-"); return value.length <= 5 && value.length > 0 && !/\s/.test(value) ? value : "-"; })(),
     stats,
     recentLogs: (output.get(id) || []).slice(-4)
   };
@@ -205,38 +209,28 @@ function buildPanelStatus(online = true) {
   const systemUptimeSeconds = Math.max(0, Math.floor(os.uptime()));
   const savedConfig = readJson(path.join(DATA_DIR, "config.json"), {});
   const protectionLayers = [
-    { id: "bot-nickname-guard", name: "تثبيت كنية حساب البوت تلقائياً في المجموعات", enabled: SESSION_IDS.some(id => savedConfig.SESSIONS?.[id]?.BOT_NICK_GUARD_ENABLED !== false) },
-    { id: "public-panel", name: "اللوحة بلا كلمة مرور؛ كل من يملك الرابط يستطيع التحكم", enabled: false },
+    { id: "public-panel", name: "اللوحة بلا كلمة مرور؛ كل من يملك الرابط يستطيع التحكم (تحذير)", enabled: false },
     { id: "security-headers", name: "رؤوس حماية HTTP للواجهة وواجهات API", enabled: true },
     { id: "csp", name: "سياسة أمان محتوى تمنع السكربتات الخارجية", enabled: true },
-    { id: "origin-check", name: "التحقق من مصدر طلبات التعديل", enabled: true },
+    { id: "origin-check", name: "التحقق من مصدر الطلب قبل عمليات التعديل", enabled: true },
+    { id: "write-rate-limit", name: "حد 30 طلب تعديل في الدقيقة لكل عنوان", enabled: true },
     { id: "body-limit", name: "حد حجم طلبات JSON إلى 2 ميغابايت", enabled: MAX_BODY_BYTES === 2 * 1024 * 1024 },
     { id: "content-type", name: "رفض أجسام الطلبات غير JSON", enabled: true },
     { id: "path-guard", name: "منع الخروج من مجلد ملفات الواجهة", enabled: true },
     { id: "appstate-validation", name: "التحقق من صيغة AppState قبل الحفظ", enabled: true },
     { id: "appstate-size", name: "حد AppState بميغابايت واحد", enabled: true },
-    { id: "atomic-write", name: "حفظ ملفات الإعدادات بطريقة ذرية", enabled: true },
+    { id: "atomic-write", name: "حفظ ملفات الجلسات والإعدادات بطريقة ذرية", enabled: true },
     { id: "private-files", name: "صلاحيات خاصة لملفات الدخول والبيانات", enabled: true },
-    { id: "session-isolation", name: "فصل بيانات وملفات دخول الجلستين", enabled: true },
-    { id: "command-allowlist", name: "تحميل أوامر جبريل المحددة فقط", enabled: true },
-    { id: "role-check", name: "قصر تنفيذ أوامر Messenger على المطورين", enabled: true },
-    { id: "event-dedup", name: "تجاهل معرف الرسالة المكرر", enabled: true },
-    { id: "command-cooldown", name: "مهلة تنفيذ الأوامر لكل مطور", enabled: true },
-    { id: "operation-guard", name: "تسلسل طلبات المجموعات ومنع تكرار getThreadInfo", enabled: true },
-    { id: "api-backoff", name: "إيقاف مؤقت متدرج عند حظر أو تحديد طلبات Facebook حتى 15 دقيقة", enabled: true },
-    { id: "command-length", name: "رفض نص الأمر الطويل جداً", enabled: true },
-    { id: "login-backoff", name: "إعادة محاولة الاتصال بتدرّج زمني حتى 15 دقيقة بدلاً من المحاولات المتلاحقة", enabled: true },
-    { id: "listener-reuse", name: "إعادة استخدام جلسة FCA الحالية عند انقطاع مستمع الرسائل دون تسجيل دخول جديد", enabled: true },
-    { id: "auth-stop", name: "إيقاف المحاولات التلقائية عند ظهور تحقق أو مشكلة مصادقة", enabled: true },
-    { id: "session-start-cooldown", name: "فاصل أمان بين تشغيل الجلسات وإعادة تشغيلها", enabled: true },
-    { id: "devil-checkpoints", name: "حفظ حالة Devil ومواعيدها لاستعادتها بعد إعادة التشغيل", enabled: true },
-    { id: "no-dynamic-code", name: "عدم تحميل أكواد تنفيذ عشوائية", enabled: true },
-    { id: "cookie-check", name: "عدم استبدال AppState السليم بملف ناقص", enabled: true },
-    { id: "request-timeout", name: "مهلة زمنية لطلبات HTTP", enabled: true },
-    { id: "runtime-version", name: "إصدار Node.js 24 أو أحدث", enabled: Number(process.versions.node.split(".")[0]) >= 24 }
+    { id: "session-isolation", name: "مجلد وملف دخول وقاعدة بيانات مستقل لكل جلسة Sifat", enabled: true },
+    { id: "pinned-source", name: "تثبيت مصدر Sifat على إصدار محدد من GitHub", enabled: true },
+    { id: "credential-scrub", name: "تنظيف بيانات الدخول ومفاتيح المطور الأصلي أثناء البناء", enabled: true },
+    { id: "developer-allowlist", name: "قصر أوامر Sifat على معرّفات المطورين المسجلة", enabled: SESSION_IDS.every(id => getSessionConfig(id).developerIds.length > 0) },
+    { id: "native-command-control", name: "عرض أوامر Sifat الأصلية وإدارة تعطيلها من اللوحة", enabled: true },
+    { id: "messenger-panel-bridge", name: "ربط قائمة المحادثات والإرسال من داخل اللوحة", enabled: false },
+    { id: "runtime-version", name: "لوحة Node.js 24 وتشغيل Sifat بمعزل عبر Node.js 22", enabled: Number(process.versions.node.split(".")[0]) >= 24 }
   ];
   return {
-    service: "jibril-panel",
+    service: "sifat-goat-panel",
     online: online === true,
     accessMode: "public-no-password",
     pid: process.pid,
@@ -287,20 +281,16 @@ function persistPanelStatus(online = true) {
 
 function getSessionConfig(id) {
   const config = readJson(path.join(DATA_DIR, "config.json"), {});
-  const session = config.SESSIONS && config.SESSIONS[id] && typeof config.SESSIONS[id] === "object"
-    ? config.SESSIONS[id]
-    : {};
+  const session = config.SESSIONS && config.SESSIONS[id] && typeof config.SESSIONS[id] === "object" ? config.SESSIONS[id] : {};
   const baseIds = Array.isArray(config.DEV_IDS) && config.DEV_IDS.length ? config.DEV_IDS : [config.DEV_ID].filter(Boolean);
-  const ids = Array.isArray(session.DEV_IDS)
-    ? session.DEV_IDS
-    : (session.DEV_ID ? [session.DEV_ID] : (id === "1" ? baseIds : []));
+  const ids = Array.isArray(session.DEV_IDS) ? session.DEV_IDS : (session.DEV_ID ? [session.DEV_ID] : (id === "1" ? baseIds : []));
   return {
-    botName: "جبريل",
-    developerName: "جبريل",
+    botName: SIFAT_BRAND,
+    developerName: SIFAT_BRAND,
     developerIds: [...new Set(ids.map(String).filter(value => /^[0-9]{5,25}$/.test(value)))],
-    botNicknameGuardEnabled: session.BOT_NICK_GUARD_ENABLED !== false,
-    botNickname: "｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪",
-    botNicknameGroupGapMs: 2000
+    botNicknameGuardEnabled: false,
+    botNickname: SIFAT_BRAND,
+    botNicknameGroupGapMs: 0
   };
 }
 
@@ -311,19 +301,12 @@ function saveSessionConfig(id, body) {
   const current = config.SESSIONS[id] && typeof config.SESSIONS[id] === "object" ? config.SESSIONS[id] : {};
   const rawIds = Array.isArray(body.developerIds) ? body.developerIds : String(body.developerIds || "").split(/[\s,;]+/);
   const developerIds = [...new Set(rawIds.map(value => String(value).trim()).filter(Boolean))];
-  if (developerIds.some(value => !/^[0-9]{5,25}$/.test(value))) {
-    throw new Error("كل معرّفات المطورين يجب أن تكون أرقاماً من 5 إلى 25 رقماً.");
-  }
+  if (developerIds.some(value => !/^[0-9]{5,25}$/.test(value))) throw new Error("كل معرّفات المطورين يجب أن تكون أرقاماً من 5 إلى 25 رقماً.");
   if (developerIds.length > 10) throw new Error("الحد الأقصى 10 معرّفات للمطورين لكل جلسة.");
-  Object.assign(current, {
-    BOT_NAME: "جبريل",
-    DEV_NAME: "جبريل",
-    DEV_IDS: developerIds,
-    DEV_ID: developerIds[0] || "",
-    BOT_NICK_GUARD_ENABLED: body.botNicknameGuardEnabled !== false
-  });
+  Object.assign(current, { BOT_NAME: SIFAT_BRAND, DEV_NAME: SIFAT_BRAND, DEV_IDS: developerIds, DEV_ID: developerIds[0] || "" });
   config.SESSIONS[id] = current;
   writeJsonAtomic(configFile, config);
+  applySifatSessionConfig(id);
   return getSessionConfig(id);
 }
 
@@ -333,55 +316,132 @@ const SESSION_RESTART_COOLDOWN_MS = Math.max(0, Number(process.env.SESSION_RESTA
 const SESSION_START_GAP_MS = Math.max(0, Number(process.env.SESSION_START_GAP_MS ?? 90000) || 0);
 const lastStartAt = new Map();
 
-function startSession(id) {
-  const now = Date.now();
-  const sinceSame = now - (lastStartAt.get(id) || 0);
-  if (lastStartAt.has(id) && sinceSame < SESSION_RESTART_COOLDOWN_MS) {
-    throw new Error(`انتظر ${Math.ceil((SESSION_RESTART_COOLDOWN_MS - sinceSame) / 1000)} ثانية قبل تشغيل الجلسة ${id} مرة أخرى؛ تكرار تسجيل الدخول السريع قد يقيّد الحساب.`);
+function ensureSifatSessionDirectory(id) {
+  if (!fs.existsSync(path.join(SIFAT_SOURCE_DIR, "Goat.js"))) throw new Error("مصدر Sifat Goat Bot غير موجود داخل صورة التشغيل.");
+  const runtimeDir = path.join(DATA_DIR, "sifat-sessions", id);
+  if (!fs.existsSync(path.join(runtimeDir, "Goat.js"))) {
+    fs.mkdirSync(path.dirname(runtimeDir), { recursive: true, mode: 0o700 });
+    fs.cpSync(SIFAT_SOURCE_DIR, runtimeDir, {
+      recursive: true,
+      filter(sourcePath) {
+        const relative = path.relative(SIFAT_SOURCE_DIR, sourcePath).split(path.sep).join("/");
+        if (!relative) return true;
+        if (relative === "node_modules" || relative.startsWith("node_modules/")) return false;
+        if (relative === ".git" || relative.startsWith(".git/")) return false;
+        if (/^account(?:\.dev)?\.txt$/i.test(relative) || /^fb_dtsg_data\.json$/i.test(relative)) return false;
+        if (relative === "database/data" || relative.startsWith("database/data/")) return false;
+        if (relative === "config.dev.json" || relative === "configCommands.dev.json") return false;
+        return true;
+      }
+    });
   }
-  const lastAny = Math.max(0, ...[...lastStartAt.values()]);
-  if (lastAny && now - lastAny < SESSION_START_GAP_MS) {
-    throw new Error(`انتظر ${Math.ceil((SESSION_START_GAP_MS - (now - lastAny)) / 1000)} ثانية بين تشغيل جلسة وأخرى.`);
+  fs.mkdirSync(path.join(runtimeDir, "database", "data"), { recursive: true, mode: 0o700 });
+  const modulesPath = path.join(runtimeDir, "node_modules");
+  if (!fs.existsSync(modulesPath)) fs.symlinkSync(path.join(SIFAT_SOURCE_DIR, "node_modules"), modulesPath, "dir");
+  for (const file of ["config.json", "configCommands.json"]) {
+    const target = path.join(runtimeDir, file);
+    if (!fs.existsSync(target)) fs.copyFileSync(path.join(SIFAT_SOURCE_DIR, file), target);
+    try { fs.chmodSync(target, 0o600); } catch {}
   }
-  const current = processes.get(id);
-  if (current && current.exitCode === null && current.signalCode === null) {
-    throw new Error(`الجلسة ${id} تعمل بالفعل أو يجري إيقافها.`);
-  }
-  const appStatePath = sessionPaths(id).appState;
-  if (!fs.existsSync(appStatePath)) {
-    throw new Error(`ملف جلسة ${id} غير موجود. ارفع appState أولاً.`);
-  }
-  validateAppState(fs.readFileSync(appStatePath, "utf8"));
+  return runtimeDir;
+}
 
-  // لكل جلسة ملف دخول خاص؛ لا نستخدم account.txt مشتركاً بين عمليتي البوت.
-  const account = sessionPaths(id).account;
-  fs.writeFileSync(account, fs.readFileSync(appStatePath, "utf8"), { mode: 0o600 });
-  try { fs.chmodSync(account, 0o600); } catch {}
+function applySifatSessionConfig(id) {
+  const runtimeDir = ensureSifatSessionDirectory(id);
+  const configFile = path.join(runtimeDir, "config.json");
+  const config = readJson(configFile, {});
+  const developerIds = getSessionConfig(id).developerIds;
+  config.nickNameBot = SIFAT_BRAND;
+  config.autoSetNickname = false;
+  config.adminBot = developerIds;
+  config.DEV = developerIds;
+  config.GOD = [];
+  config.adminOnly = { ...(config.adminOnly || {}), enable: true, ignoreCommand: [] };
+  config.security = { ...(config.security || {}), enableOwnerLock: developerIds.length > 0, ownerUID: developerIds[0] || "", ownerIndex: 0 };
+  config.facebookAccount = { ...(config.facebookAccount || {}), email: "", password: "", "2FASecret": "", i_user: "", proxy: null, intervalGetNewCookie: null };
+  config.credentials = {
+    gmailAccount: { email: "", clientId: "", clientSecret: "", refreshToken: "", apiKey: "" },
+    gRecaptcha: { siteKey: "", secretKey: "" }
+  };
+  config.dashBoard = { ...(config.dashBoard || {}), enable: false };
+  config.serverUptime = { ...(config.serverUptime || {}), enable: false };
+  config.autoUptime = { ...(config.autoUptime || {}), enable: false };
+  config.autoRefreshFbstate = false;
+  config.autoReloginWhenChangeAccount = false;
+  config.authorName = SIFAT_BRAND;
+  config.authorEmail = "";
+  config.authorFB = "";
+  writeJsonAtomic(configFile, config);
 
-  const child = spawn(process.execPath, [path.join(ROOT, "Goat.js")], {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      JIBRIL_SESSION_ID: id,
-      JIBRIL_DATA_DIR: DATA_DIR,
-      JIBRIL_ACCOUNT_FILE: account,
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-    windowsHide: true
+  const commandsFile = path.join(runtimeDir, "configCommands.json");
+  const commandConfig = readJson(commandsFile, {});
+  commandConfig.envGlobal = {
+    ...(commandConfig.envGlobal || {}),
+    weatherApiKey: process.env.SIFAT_WEATHER_API_KEY || "",
+    goatbotApikey: process.env.GOATBOT_API_KEY || ""
+  };
+  if (!Array.isArray(commandConfig.commandUnload)) commandConfig.commandUnload = [];
+  if (!Array.isArray(commandConfig.commandEventUnload)) commandConfig.commandEventUnload = [];
+  writeJsonAtomic(commandsFile, commandConfig);
+  return runtimeDir;
+}
+
+function launchSifatProcess(id, runtimeDir) {
+  if (!fs.existsSync(SIFAT_NODE_BINARY)) throw new Error("مشغل Node.js الخاص بـ Sifat غير مثبت في صورة التشغيل.");
+  const account = path.join(runtimeDir, "account.txt");
+  if (!fs.existsSync(account)) throw new Error("ملف تسجيل الدخول للجلسة غير موجود.");
+  const childEnv = { ...process.env, NODE_ENV: "panel", SIFAT_SESSION_ID: id };
+  delete childEnv.FACEBOOK_APPSTATE;
+  delete childEnv.FACEBOOK_APPSTATE_2;
+  delete childEnv.JIBRIL_ACCOUNT_FILE;
+  const child = spawn(SIFAT_NODE_BINARY, [path.join(runtimeDir, "Goat.js")], {
+    cwd: runtimeDir, env: childEnv, stdio: ["ignore", "pipe", "pipe"], windowsHide: true
   });
   child.startedMs = Date.now();
   child.startedAt = new Date(child.startedMs).toISOString();
   processes.set(id, child);
-  lastStartAt.set(id, Date.now());
-  pushLog(id, "panel", `تم تشغيل عملية الجلسة ${id} (PID ${child.pid || "..."}).`);
+  pushLog(id, "panel", `تم تشغيل Sifat Goat Bot للجلسة ${id} (PID ${child.pid || "..."}).`);
   appendStream(id, "stdout", child.stdout);
   appendStream(id, "stderr", child.stderr);
-  child.on("error", error => pushLog(id, "error", `تعذر تشغيل العملية: ${error.message}`));
+  child.on("error", error => pushLog(id, "error", `تعذر تشغيل عملية Sifat: ${error.message}`));
   child.on("exit", (code, signal) => {
-    pushLog(id, "panel", `توقفت الجلسة. code=${code ?? "null"}, signal=${signal || "-"}`);
+    pushLog(id, "panel", `توقفت جلسة Sifat. code=${code ?? "null"}, signal=${signal || "-"}`);
     if (processes.get(id) === child) processes.delete(id);
+    if (code === 2 && !panelShuttingDown) {
+      const timer = setTimeout(() => {
+        if (panelShuttingDown || processes.has(id)) return;
+        try { launchSifatProcess(id, applySifatSessionConfig(id)); }
+        catch (error) { pushLog(id, "error", `تعذرت إعادة تشغيل Sifat تلقائياً: ${error.message}`); }
+      }, 1000);
+      timer.unref?.();
+    }
   });
   return getStatus(id);
+}
+
+function startSession(id, options = {}) {
+  const now = Date.now();
+  const force = options.force === true;
+  const sinceSame = now - (lastStartAt.get(id) || 0);
+  if (!force && lastStartAt.has(id) && sinceSame < SESSION_RESTART_COOLDOWN_MS) {
+    throw new Error(`انتظر ${Math.ceil((SESSION_RESTART_COOLDOWN_MS - sinceSame) / 1000)} ثانية قبل تشغيل الجلسة ${id} مرة أخرى؛ تكرار تسجيل الدخول السريع قد يقيّد الحساب.`);
+  }
+  const lastAny = Math.max(0, ...[...lastStartAt.values()]);
+  if (!force && lastAny && now - lastAny < SESSION_START_GAP_MS) {
+    throw new Error(`انتظر ${Math.ceil((SESSION_START_GAP_MS - (now - lastAny)) / 1000)} ثانية بين تشغيل جلسة وأخرى.`);
+  }
+  const current = processes.get(id);
+  if (current && current.exitCode === null && current.signalCode === null) throw new Error(`الجلسة ${id} تعمل بالفعل أو يجري إيقافها.`);
+  const appStatePath = sessionPaths(id).appState;
+  if (!fs.existsSync(appStatePath)) throw new Error(`ملف جلسة ${id} غير موجود. ارفع appState أولاً.`);
+  validateAppState(fs.readFileSync(appStatePath, "utf8"));
+  const runtimeDir = applySifatSessionConfig(id);
+  const account = path.join(runtimeDir, "account.txt");
+  fs.copyFileSync(appStatePath, account);
+  try { fs.chmodSync(account, 0o600); } catch {}
+  const status = launchSifatProcess(id, runtimeDir);
+  lastStartAt.set(id, Date.now());
+  return status;
 }
 
 function stopSession(id) {
@@ -523,7 +583,7 @@ function allowWriteRequest(req) {
 async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
   const pathname = decodeURIComponent(url.pathname);
-  if (pathname === "/health") return sendJson(res, 200, { ok: true, service: "jibril-panel", uptimeSeconds: Math.floor(process.uptime()) });
+  if (pathname === "/health") return sendJson(res, 200, { ok: true, service: "sifat-goat-panel", uptimeSeconds: Math.floor(process.uptime()) });
   if (!pathname.startsWith("/api/")) return serveStatic(req, res, pathname);
 
   // تقليل مخاطر CSRF: كل تعديل يتطلب Origin مطابقاً للمضيف الحالي.
@@ -594,7 +654,7 @@ async function handle(req, res) {
         if (!exited) throw new Error(`تعذر إيقاف الجلسة ${id} لإعادة تشغيلها بأمان.`);
       }
       if (processes.get(id) === child) processes.delete(id);
-      const status = startSession(id);
+      const status = startSession(id, { force: true });
       return sendJson(res, 200, { ok: true, status });
     }
     if (action === "appstate" && req.method === "POST") {
@@ -619,22 +679,34 @@ async function handle(req, res) {
   }
 
 
-  const commandControlMatch = pathname.match(/^\/api\/commands\/([12])$/);
+  const commandControlMatch = pathname.match(new RegExp("^/api/commands/([12])$"));
   if (commandControlMatch) {
     const id = commandControlMatch[1];
-    const configFile = path.join(DATA_DIR, "config.json");
-    const config = readJson(configFile, {});
-    config.SESSIONS = config.SESSIONS || {};
-    config.SESSIONS[id] = config.SESSIONS[id] || {};
-    if (req.method === "GET") return sendJson(res, 200, { disabled: Array.isArray(config.SESSIONS[id].DISABLED_COMMANDS) ? config.SESSIONS[id].DISABLED_COMMANDS : [] });
+    const runtimeDir = ensureSifatSessionDirectory(id);
+    const commandsDir = path.join(runtimeDir, "scripts", "cmds");
+    const configFile = path.join(runtimeDir, "configCommands.json");
+    const getCommandFiles = () => fs.readdirSync(commandsDir)
+      .filter(file => file.endsWith(".js") && !file.endsWith("eg.js") && !file.endsWith(".dev.js"))
+      .map(file => {
+        const source = fs.readFileSync(path.join(commandsDir, file), "utf8");
+        const name = source.match(/\bname\s*:\s*["']([^"']+)["']/)?.[1] || file.slice(0, -3);
+        const category = source.match(/\bcategory\s*:\s*["']([^"']+)["']/)?.[1] || "other";
+        return { file, name, category };
+      }).sort((a, b) => a.name.localeCompare(b.name));
+    if (req.method === "GET") {
+      const config = readJson(configFile, {});
+      return sendJson(res, 200, { commands: getCommandFiles(), disabled: Array.isArray(config.commandUnload) ? config.commandUnload : [] });
+    }
     if (req.method === "POST") {
       const body = await readBody(req);
-      const allowed = ["commands","prefix","nik","nm","info","unsend","song","addlok","atomic","devil","admin"];
-      const disabled = [...new Set((Array.isArray(body.disabled) ? body.disabled : []).map(String).filter(name => allowed.includes(name)))];
-      config.SESSIONS[id].DISABLED_COMMANDS = disabled;
+      if (!Array.isArray(body.disabled)) return sendJson(res, 400, { error: "قائمة الأوامر المعطلة غير صالحة." });
+      const allowed = new Set(getCommandFiles().map(item => item.file));
+      const disabled = [...new Set(body.disabled.map(String).filter(file => allowed.has(file)))];
+      const config = readJson(configFile, {});
+      config.commandUnload = disabled;
       writeJsonAtomic(configFile, config);
-      pushLog(id, "panel", "تم تحديث تفعيل أوامر جبريل.");
-      return sendJson(res, 200, { ok: true, disabled });
+      pushLog(id, "panel", "تم تحديث قائمة أوامر Sifat. يلزم إعادة تشغيل الجلسة لتطبيق التغييرات.");
+      return sendJson(res, 200, { ok: true, disabled, restartRequired: true });
     }
   }
 
@@ -655,7 +727,7 @@ async function handle(req, res) {
     if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
     if (!commandText || commandText.length > 1200) return sendJson(res, 400, { error: "اكتب أمراً من 1 إلى 1200 حرف." });
     const state = readJson(path.join(DATA_DIR, `messenger-state-${id}.json`), {});
-    if (!(Array.isArray(state.managedThreads) ? state.managedThreads : []).map(String).includes(threadID)) return sendJson(res, 403, { error: "فعّل أوامر جبريل لهذه المحادثة من قسم الإدارة أولاً." });
+    if (!(Array.isArray(state.managedThreads) ? state.managedThreads : []).map(String).includes(threadID)) return sendJson(res, 403, { error: "فعّل أوامر Sifat Goat Bot لهذه المحادثة من قسم الإدارة أولاً." });
     const queueFile = path.join(DATA_DIR, `messenger-queue-${id}.json`), queue = readJson(queueFile, []);
     queue.push({ id: crypto.randomUUID(), action: "command", threadID, command: commandText, createdAt: Date.now() });
     writeJsonAtomic(queueFile, queue.slice(-30)); return sendJson(res, 202, { ok: true, queued: true });
@@ -720,7 +792,7 @@ server.headersTimeout = 15000;
 server.requestTimeout = 30000;
 
 server.listen(PORT, HOST, () => {
-  console.log(`[PANEL] جبريل control panel listening on ${HOST}:${PORT}`);
+  console.log(`[PANEL] Sifat Goat Bot control panel listening on ${HOST}:${PORT}`);
   persistPanelStatus(true);
   panelStatusTimer = setInterval(() => persistPanelStatus(true), 5000);
   panelStatusTimer.unref?.();
@@ -739,6 +811,7 @@ server.listen(PORT, HOST, () => {
 });
 
 function shutdown() {
+  panelShuttingDown = true;
   if (panelStatusTimer) clearInterval(panelStatusTimer);
   persistPanelStatus(false);
   for (const [id, child] of processes) {

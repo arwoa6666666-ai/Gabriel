@@ -1,0 +1,75 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(process.argv[2] || '/opt/sifat-source');
+const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+const writeJson = (file, value) => fs.writeFileSync(path.join(root, file), JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
+if (!fs.existsSync(path.join(root, 'Goat.js'))) throw new Error('Sifat source root is invalid.');
+
+const config = readJson('config.json');
+config.facebookAccount = { ...(config.facebookAccount || {}), email: '', password: '', '2FASecret': '', i_user: '', proxy: null, intervalGetNewCookie: null };
+config.adminBot = [];
+config.DEV = [];
+config.GOD = [];
+config.security = { ...(config.security || {}), enableOwnerLock: false, ownerUID: '', ownerIndex: 0 };
+config.credentials = {
+  gmailAccount: { email: '', clientId: '', clientSecret: '', refreshToken: '', apiKey: '' },
+  gRecaptcha: { siteKey: '', secretKey: '' }
+};
+config.authorName = 'Sifat Goat Bot';
+config.authorEmail = '';
+config.authorFB = '';
+config.nickNameBot = 'Sifat Goat Bot';
+config.autoSetNickname = false;
+config.autoRefreshFbstate = false;
+config.autoReloginWhenChangeAccount = false;
+if (config.database && typeof config.database === 'object') config.database.uriMongodb = '';
+for (const key of ['dashBoard', 'serverUptime', 'autoUptime']) if (config[key] && typeof config[key] === 'object') config[key].enable = false;
+if (config.notiWhenListenMqttError) {
+  if (config.notiWhenListenMqttError.gmail) config.notiWhenListenMqttError.gmail.emailGetNoti = '';
+  if (config.notiWhenListenMqttError.telegram) {
+    config.notiWhenListenMqttError.telegram.botToken = '';
+    config.notiWhenListenMqttError.telegram.chatId = '';
+  }
+  if (config.notiWhenListenMqttError.discordHook) config.notiWhenListenMqttError.discordHook.webhookUrl = '';
+}
+writeJson('config.json', config);
+
+const commandConfig = readJson('configCommands.json');
+commandConfig.envGlobal = { ...(commandConfig.envGlobal || {}), weatherApiKey: '', goatbotApikey: '' };
+writeJson('configCommands.json', commandConfig);
+
+function replaceCredential(fileName, pattern, replacement) {
+  const file = path.join(root, fileName);
+  const original = fs.readFileSync(file, 'utf8');
+  const changed = original.replace(pattern, replacement);
+  if (changed === original) throw new Error('Expected embedded credential not found in ' + fileName);
+  fs.writeFileSync(file, changed);
+}
+replaceCredential('scripts/cmds/imgbb.js', /const\s+imgbbApiKey\s*=\s*["'][^"']+["']\s*;/, "const imgbbApiKey = process.env.IMGBB_API_KEY || '';");
+replaceCredential('scripts/cmds/nc.js', /const\s+apikey\s*=\s*["'][^"']+["']\s*;/, "const apikey = process.env.KAIZ_API_KEY || '';");
+replaceCredential('scripts/cmds/rbg.js', /const\s+apiKey\s*=\s*["'][^"']+["']\s*;/, "const apiKey = process.env.KAIZ_API_KEY || '';");
+replaceCredential('scripts/cmds/chipay.js', /const\s+accessToken\s*=\s*["'][^"']+["']\s*;/, "const accessToken = encodeURIComponent(process.env.FACEBOOK_GRAPH_APP_TOKEN || '');");
+replaceCredential('scripts/cmds/hack.js', /const\s+fbToken\s*=\s*["'][^"']+["']\s*;/, "const fbToken = encodeURIComponent(process.env.FACEBOOK_GRAPH_APP_TOKEN || '');");
+replaceCredential('scripts/cmds/kola.js', /const\s+accessToken\s*=\s*["'][^"']+["']\s*;/, "const accessToken = encodeURIComponent(process.env.FACEBOOK_GRAPH_APP_TOKEN || '');");
+
+const weatherFile = path.join(root, 'scripts/cmds/weather.js');
+if (fs.existsSync(weatherFile)) {
+  const original = fs.readFileSync(weatherFile, 'utf8');
+  const changed = original.replace(/weatherApiKey\s*:\s*["'][^"']+["']/, "weatherApiKey: ''");
+  if (changed !== original) fs.writeFileSync(weatherFile, changed);
+}
+const socketExample = path.join(root, 'bot/login/connectSocketIO.example.js');
+if (fs.existsSync(socketExample)) {
+  const original = fs.readFileSync(socketExample, 'utf8');
+  const changed = original.replace(/verifyToken\s*:\s*["'][^"']+["']/, "verifyToken: process.env.SOCKETIO_VERIFY_TOKEN || ''");
+  if (changed !== original) fs.writeFileSync(socketExample, changed);
+}
+for (const file of ['account.txt', 'account.dev.txt', 'fb_dtsg_data.json', 'config.dev.json', 'configCommands.dev.json']) {
+  const target = path.join(root, file);
+  if (fs.existsSync(target)) fs.rmSync(target, { force: true });
+}
+const databaseDir = path.join(root, 'database', 'data');
+if (fs.existsSync(databaseDir)) fs.rmSync(databaseDir, { recursive: true, force: true });
+fs.mkdirSync(databaseDir, { recursive: true, mode: 0o700 });
+process.stdout.write('Sifat source sanitized; session files and embedded credential values removed.\n');

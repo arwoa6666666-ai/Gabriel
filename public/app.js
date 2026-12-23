@@ -1,11 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
-const state = { sessions: [], activeLogSession: "1", refreshTimer: null, lastStatus: null };
-const COMMAND_SECTIONS = [
-  { title: "دليل وتشغيل", description: "معلومات جبريل وإعداد بادئة الأوامر", commands: [["/commands", "عرض دليل الأوامر • /help • /اوامر"], ["/uptime", "مدة تشغيل البوت والذاكرة وحمل الجهاز • /ابتايم"], ["/prefix #", "تغيير البادئة إلى الرمز # • /بادئة"]] },
-  { title: "حماية المجموعات", description: "الكنيات واسم المجموعة", commands: [["/nik", "إدارة كنيات أعضاء المجموعة وحمايتها • /كنيات"], ["/nm", "حماية اسم المجموعة • /اسم"]] },
-  { title: "أدوات المطور", description: "أدوات جبريل الإضافية للمطورين المعتمدين", commands: [["/addlok", "إدارة قائمة الحسابات المحفوظة والإضافة عند خروج عضو"], ["/devil", "إعداد إرسال الرسائل بمؤقت • إيقاف واستئناف عند الخمول"], ["/atomic", "نظام تكرار مستقل برسالة ومؤقت وأعضاء محفوظين"], ["/unsend", "حذف رسالة البوت بالرد عليها • /delete"], ["/song", "البحث عن أغنية وإرسالها بصيغة MP3 • /اغنية"]] }
-];
+const state = { sessions: [], activeLogSession: "1", refreshTimer: null, lastStatus: null, commandList: [] };
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -54,9 +49,25 @@ function renderSessions() {
 function renderCommandDirectory() {
   const container = document.getElementById("commandDirectory");
   if (!container) return;
-  const activePrefix = state.sessions.find(item => item.id === "1")?.prefix || "/";
-  container.innerHTML = COMMAND_SECTIONS.map(section => `<article class="panel-card command-category"><div class="command-category-head"><div><h3>${escapeHtml(section.title)}</h3><p>${escapeHtml(section.description)}</p></div><span>${section.commands.length.toLocaleString("ar-EG")} أوامر</span></div><div class="command-entry-list">${section.commands.map(([command, description]) => `<div class="command-entry"><div><code>${escapeHtml(command.replace(/^\//, activePrefix))}</code><small>${escapeHtml(description)}</small></div><button class="copy-command" type="button" data-copy="${escapeHtml(command.replace(/^\//, activePrefix))}">نسخ</button></div>`).join("")}</div></article>`).join("");
+  const activeSession = $("#commandControlSession")?.value || "1";
+  const activePrefix = state.sessions.find(item => item.id === activeSession)?.prefix || "-";
+  const groups = new Map();
+  for (const item of state.commandList || []) {
+    const category = item.category || "other";
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(item);
+  }
+  container.innerHTML = [...groups.entries()].map(([category, items]) => `
+    <article class="panel-card command-category">
+      <div class="command-category-head"><div><h3>${escapeHtml(category)}</h3><p>أوامر Sifat الأصلية من مجلد scripts/cmds</p></div><span>${items.length.toLocaleString("ar-EG")} أمر</span></div>
+      <div class="command-entry-list">${items.map(item => {
+        const command = activePrefix + item.name;
+        return `<div class="command-entry"><div><code>${escapeHtml(command)}</code><small>${escapeHtml(item.file)}</small></div><button class="copy-command" type="button" data-copy="${escapeHtml(command)}">نسخ</button></div>`;
+      }).join("")}</div>
+    </article>`).join("") || '<div class="terminal-empty">لم يتم العثور على ملفات أوامر.</div>';
 }
+
+
 
 function renderProtectionLayers(layers) {
   const container = document.getElementById("protectionLayers");
@@ -138,7 +149,7 @@ document.addEventListener("click", async event => {
   else if (action === "config") openConfigModal(id);
 });
 function switchView(name) {
-  const labels = { overview: "نظرة عامة", commands: "دليل الأوامر", sessions: "إدارة الجلسات", activity: "سجل النشاط", music: "مركز الموسيقى" };
+  const labels = { overview: "نظرة عامة", commands: "دليل الأوامر", sessions: "إدارة الجلسات", activity: "سجل النشاط", music: "مركز الموسيقى", messenger: "مركز Messenger" };
   $$(".view-section").forEach(section => section.classList.add("hidden"));
   $(`#${name}View`).classList.remove("hidden");
   $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === name));
@@ -209,16 +220,14 @@ async function openAppStateModal(id) {
 async function openConfigModal(id) {
   try {
     const config = await api(`/api/sessions/${id}/config`);
-    showModal(`إعدادات الجلسة ${id}`, "جبريل SESSION SETTINGS", `<div class="field-group"><label>اسم البوت</label><input value="جبريل" disabled><div class="field-hint">اسم النظام ثابت: جبريل</div></div><div class="field-group"><label><input id="cfgBotNickGuard" type="checkbox" ${config.botNicknameGuardEnabled ? "checked" : ""}> حماية كنية البوت في جميع المجموعات</label><div class="field-hint">الكنية: ${escapeHtml(config.botNickname)} — فاصل 2 ثانية بين المجموعات، وإعادة الفحص كل 16 ثانية بعد انتهاء الجولة. لا يغيّر كنيات الأعضاء.</div></div><div class="field-group"><label>معرّفات المطوّر المصرّح بها</label><input id="cfgDevIds" value="${escapeHtml(config.developerIds.join(", "))}" placeholder="61500000000000, 61500000000001"><div class="field-hint">افصل بين أكثر من معرّف بفاصلة. الإعدادات مستقلة لكل جلسة. اسم المطوّر في النظام هو جبريل.</div></div><div class="modal-actions"><button class="primary-btn" id="saveConfig">حفظ الإعدادات</button><button class="modal-secondary" id="cancelModal">إلغاء</button></div>`);
+    showModal(`إعدادات المطورين للجلسة ${id}`, "SIFAT GOAT BOT / SESSION SETTINGS", `<div class="field-group"><label>اسم البوت</label><input value="Sifat Goat Bot" disabled><div class="field-hint">اسم الواجهة Sifat Goat Bot مع الحفاظ على أوامر Sifat الأصلية.</div></div><div class="field-group"><label>معرّفات المطوّرين المصرّح بها</label><input id="cfgDevIds" value="${escapeHtml(config.developerIds.join(", "))}" placeholder="61500000000000, 61500000000001"><div class="field-hint">افصل بين أكثر من معرّف بفاصلة. الإعداد مستقل لكل جلسة ويُحدّث قائمة adminBot داخل نسخة الجلسة. عند تركها فارغة ستظل أوامر البوت محجوبة.</div></div><div class="modal-actions"><button class="primary-btn" id="saveConfig">حفظ الإعدادات</button><button class="modal-secondary" id="cancelModal">إلغاء</button></div>`);
     $("#cancelModal").addEventListener("click", closeModal);
     $("#saveConfig").addEventListener("click", async () => {
-      const payload = {
-        developerIds: $("#cfgDevIds").value,
-        botNicknameGuardEnabled: $("#cfgBotNickGuard").checked
-      };
+      const payload = { developerIds: $("#cfgDevIds").value };
       try {
         await api(`/api/sessions/${id}/config`, { method: "POST", body: JSON.stringify(payload) });
-        toast("تم حفظ إعدادات الجلسة وتطبيق خيار حماية الكنية دون إعادة تشغيل."); closeModal();
+        toast("تم حفظ معرّفات المطورين وتحديث إعداد Sifat.");
+        closeModal();
       } catch (error) { toast(error.message, true); }
     });
   } catch (error) { toast(error.message, true); }
@@ -261,30 +270,33 @@ $("#copyLogsBtn").addEventListener("click", async () => {
 
 
 (() => {
-  const commands = [["commands","دليل الأوامر"],["prefix","البادئة"],["nik","كنيات الأعضاء"],["nm","اسم المجموعة"],["info","معلومات"],["unsend","حذف الرسالة"],["song","الأغنية"],["addlok","Addlok"],["atomic","Atomic"],["devil","Devil"]];
+  let commandFiles = [];
   const $ = s => document.querySelector(s);
   async function loadCommandControls() {
     const session = $("#commandControlSession")?.value || "1";
     const host = $("#commandControls"); if (!host) return;
     host.textContent = "جارٍ التحميل…";
     try {
-      const response = await fetch("/api/commands/"+session);
+      const response = await fetch("/api/commands/" + session);
       const data = await response.json(); if (!response.ok) throw new Error(data.error || "تعذر تحميل الأوامر");
+      commandFiles = data.commands || [];
+      state.commandList = commandFiles;
       const disabled = new Set(data.disabled || []);
-      host.innerHTML = commands.map(([id,label]) => '<label class="command-control-row"><span>'+label+'</span><input type="checkbox" data-command-id="'+id+'" '+(!disabled.has(id)?"checked":"")+'><small>مفعّل</small></label>').join("");
+      host.innerHTML = commandFiles.map(item => '<label class="command-control-row"><span>' + escapeHtml(item.name) + ' <small>(' + escapeHtml(item.file) + ')</small></span><input type="checkbox" data-command-id="' + escapeHtml(item.file) + '" ' + (!disabled.has(item.file) ? "checked" : "") + '><small>مفعّل بعد إعادة التشغيل</small></label>').join("");
+      renderCommandDirectory();
     } catch (e) { host.textContent = e.message; }
   }
   $("#commandControlSession")?.addEventListener("change", loadCommandControls);
   $("#saveCommandControls")?.addEventListener("click", async () => {
-    const session=$("#commandControlSession").value;
-    const disabled=commands.filter(([id])=>!$("#commandControls [data-command-id='"+id+"']")?.checked).map(([id])=>id);
-    const button=$("#saveCommandControls"); button.disabled=true;
+    const session = $("#commandControlSession").value;
+    const disabled = commandFiles.filter(item => !$("#commandControls [data-command-id='" + item.file + "']")?.checked).map(item => item.file);
+    const button = $("#saveCommandControls"); button.disabled = true;
     try {
-      const response=await fetch("/api/commands/"+session,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({disabled})});
-      const data=await response.json(); if(!response.ok) throw new Error(data.error||"تعذر الحفظ");
-      if(window.toast) window.toast("تم حفظ تفعيل الأوامر للجلسة "+session);
-    } catch(e) { if(window.toast) window.toast(e.message,true); else alert(e.message); }
-    finally {button.disabled=false;}
+      const response = await fetch("/api/commands/" + session, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ disabled }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "تعذر الحفظ");
+      if (window.toast) window.toast("تم حفظ قائمة أوامر Sifat. أعد تشغيل الجلسة لتطبيق التغييرات.");
+    } catch (e) { if (window.toast) window.toast(e.message, true); else alert(e.message); }
+    finally { button.disabled = false; }
   });
   loadCommandControls();
 })();
