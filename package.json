@@ -56,7 +56,11 @@
     "websocket-stream": "^5.5.2",
     "fca-nx": "7.8.0",
     "nexus-fca": "3.4.0",
-    "@mostakim-fca/v2": "2.2.3"
+    "@mostakim-fca/v2": "2.2.3",
+    "fca-liane-utils": "^1.4.0",
+    "got": "^14.4.5",
+    "string-similarity": "^4.0.4",
+    "ws3-fca": "^1.0.0"
   },
   "scripts": {
     "build": "echo 'Build completed'",
