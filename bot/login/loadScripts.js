@@ -170,8 +170,10 @@ module.exports = async function (api, threadModel, userModel, dashBoardModel, gl
 					if (typeof envGlobal != "object" || typeof envGlobal == "object" && Array.isArray(envGlobal))
 						throw new Error("the value of \"envGlobal\" must be object");
 					for (const i in envGlobal) {
-						if (!configCommands.envGlobal[i]) {
-							configCommands.envGlobal[i] = envGlobal[i];
+						if (!Object.prototype.hasOwnProperty.call(configCommands.envGlobal, i)) {
+							// Never import API keys embedded in third-party command source.
+							// Configure optional credentials through Railway environment variables.
+							configCommands.envGlobal[i] = process.env[i] || process.env[i.toUpperCase()] || "";
 						}
 						else {
 							const readCommand = readFileSync(pathCommand, "utf-8").replace(envGlobal[i], configCommands.envGlobal[i]);
