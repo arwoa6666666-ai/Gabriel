@@ -128,13 +128,18 @@ function startListening(api) {
   }
 
   listenerStarting = true;
-  const listener = (error, event) => {
+  const listener = (error, incomingEvent) => {
     if (error) {
       handleListenerError(error);
       return;
     }
-    if (event?.type) {
+    if (incomingEvent?.type) {
       global.statusAccountBot = "good";
+      // Mostakim emits encrypted text as "e2ee_message"; normalize it to
+      // GoatBot's legacy message event while retaining the encryption flag.
+      const event = incomingEvent.type === "e2ee_message"
+        ? { ...incomingEvent, type: "message", isE2EE: true }
+        : incomingEvent;
       try {
         if (typeof global.GoatBot?.handleJibrilEvent === "function") {
           global.GoatBot.handleJibrilEvent(event);
