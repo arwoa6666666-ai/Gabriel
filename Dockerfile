@@ -10,6 +10,7 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        ca-certificates \
+       git \
        ffmpeg \
        gosu \
        fonts-dejavu-core \
@@ -24,6 +25,12 @@ RUN apt-get update \
        libsqlite3-dev \
        libgif-dev \
        librsvg2-dev \
+    && git clone --filter=blob:none --no-checkout https://github.com/cybersifat050/sifat-goat-bot.git /opt/sifat-goat-bot \
+    && cd /opt/sifat-goat-bot \
+    && git sparse-checkout init --no-cone \
+    && git sparse-checkout set --no-cone '/scripts/cmds/' '/scripts/events/' '/utils.js' '/func/' '/languages/' '/database/' '/logger/' '/bot/handler/' '/bot/autoUptime.js' '/bot/custom.js' \
+    && git checkout 1b8c799814424cd2b6fdfb8416a1273565a89216 \
+    && cd /app \
     && python3 -m venv /opt/yt-dlp \
     && /opt/yt-dlp/bin/pip install --no-cache-dir --upgrade "yt-dlp[default]" \
     && rm -rf /var/lib/apt/lists/*
