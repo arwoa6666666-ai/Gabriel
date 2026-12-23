@@ -37,7 +37,7 @@ const processes = new Map();
 const output = new Map(SESSION_IDS.map(id => [id, []]));
 const SIFAT_BRAND = "Sifat Goat Bot";
 const SIFAT_SOURCE_DIR = path.resolve(process.env.SIFAT_SOURCE_DIR || "/opt/sifat-source");
-const SIFAT_NODE_BINARY = path.resolve(process.env.SIFAT_NODE_BINARY || "/opt/node22/node");
+const SIFAT_NODE_BINARY = path.resolve(process.env.SIFAT_NODE_BINARY || "/opt/node20/node");
 let panelShuttingDown = false;
 
 
@@ -224,10 +224,10 @@ function buildPanelStatus(online = true) {
     { id: "session-isolation", name: "مجلد وملف دخول وقاعدة بيانات مستقل لكل جلسة Sifat", enabled: true },
     { id: "pinned-source", name: "تثبيت مصدر Sifat على إصدار محدد من GitHub", enabled: true },
     { id: "credential-scrub", name: "تنظيف بيانات الدخول ومفاتيح المطور الأصلي أثناء البناء", enabled: true },
-    { id: "developer-allowlist", name: "قصر أوامر Sifat على معرّفات المطورين المسجلة", enabled: SESSION_IDS.every(id => getSessionConfig(id).developerIds.length > 0) },
+    { id: "developer-allowlist", name: "تعيين معرّفات المطورين في قائمة adminBot الأصلية", enabled: SESSION_IDS.every(id => getSessionConfig(id).developerIds.length > 0) },
     { id: "native-command-control", name: "عرض أوامر Sifat الأصلية وإدارة تعطيلها من اللوحة", enabled: true },
     { id: "messenger-panel-bridge", name: "ربط قائمة المحادثات والإرسال من داخل اللوحة", enabled: false },
-    { id: "runtime-version", name: "لوحة Node.js 24 وتشغيل Sifat بمعزل عبر Node.js 22", enabled: Number(process.versions.node.split(".")[0]) >= 24 }
+    { id: "runtime-version", name: "لوحة Node.js 24 وتشغيل Sifat بمعزل عبر Node.js 20", enabled: Number(process.versions.node.split(".")[0]) >= 24 }
   ];
   return {
     service: "sifat-goat-panel",
@@ -356,7 +356,7 @@ function applySifatSessionConfig(id) {
   config.adminBot = developerIds;
   config.DEV = developerIds;
   config.GOD = [];
-  config.adminOnly = { ...(config.adminOnly || {}), enable: true, ignoreCommand: [] };
+  config.adminOnly = { ...(config.adminOnly || {}), ignoreCommand: Array.isArray(config.adminOnly?.ignoreCommand) ? config.adminOnly.ignoreCommand : [] };
   config.security = { ...(config.security || {}), enableOwnerLock: developerIds.length > 0, ownerUID: developerIds[0] || "", ownerIndex: 0 };
   config.facebookAccount = { ...(config.facebookAccount || {}), email: "", password: "", "2FASecret": "", i_user: "", proxy: null, intervalGetNewCookie: null };
   config.credentials = {
