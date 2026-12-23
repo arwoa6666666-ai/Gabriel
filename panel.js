@@ -619,6 +619,19 @@ async function handle(req, res) {
   }
 
 
+  if (pathname === "/api/commands/catalog" && req.method === "GET") {
+    const roots = ["/opt/sifat-goat-bot/scripts/cmds", path.join(ROOT, "vendor", "sifat-goat-bot", "scripts", "cmds")];
+    const commandDir = roots.find(dir => fs.existsSync(dir));
+    if (!commandDir) return sendJson(res, 503, { error: "مكتبة أوامر Sifat غير متاحة في بيئة التشغيل." });
+    const configCommands = readJson(path.join(ROOT, "configCommands.json"), {});
+    const unloaded = new Set(Array.isArray(configCommands.commandUnload) ? configCommands.commandUnload : []);
+    const commands = fs.readdirSync(commandDir)
+      .filter(file => file.endsWith(".js") && !file.endsWith("eg.js") && !unloaded.has(file))
+      .map(file => file.slice(0, -3))
+      .sort((a, b) => a.localeCompare(b));
+    return sendJson(res, 200, { source: "Sifat Goat Bot", count: commands.length, commands });
+  }
+
   const commandControlMatch = pathname.match(/^\/api\/commands\/([12])$/);
   if (commandControlMatch) {
     const id = commandControlMatch[1];
