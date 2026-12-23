@@ -115,7 +115,28 @@ function loginOptionsFor(engineName, options = {}) {
   };
 }
 
-function invokeLogin(login, engineName, appState, options) {
+async function invokeLogin(login, engineName, appState, options) {
+  // Nexus-FCA's AppState path is Promise-first. Supplying a callback switches
+  // its wrapper into callback-only mode and returns undefined, so use its
+  // documented two-argument Promise contract.
+  if (engineName === "nexus-fca") {
+    let result;
+    try {
+      result = login({ appState }, options);
+    } catch (error) {
+      throw error;
+    }
+    if (result && typeof result.then === "function") {
+      const api = await result;
+      if (!api || typeof api !== "object") {
+        throw new TypeError(`${engineName} login completed without an API object.`);
+      }
+      return api;
+    }
+    if (result && typeof result === "object") return result;
+    throw new TypeError(`${engineName} login did not return a Promise or API object.`);
+  }
+
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (error, api) => {
