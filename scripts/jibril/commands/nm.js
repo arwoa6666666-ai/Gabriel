@@ -38,9 +38,21 @@ async function setTitle(api, title, threadID) {
 }
 
 async function reply(api, event, text) {
-  return callApi(api, "sendMessage", [String(text), String(event.threadID), event.messageID]).catch(error => {
-    console.warn("[NM] تعذر إرسال الرد:", error.message);
-    return null;
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) console.warn("[NM] تعذر إرسال الرد:", error.message || error);
+      resolve(error ? null : value || null);
+    };
+    const timer = setTimeout(() => finish(new Error("sendMessage timeout")), 15000);
+    try {
+      const result = api.sendMessage(String(text), String(event.threadID),
+        (error, value) => finish(error, value), event.messageID);
+      if (result && typeof result.then === "function") result.then(value => finish(null, value), error => finish(error));
+    } catch (error) { finish(error); }
   });
 }
 
