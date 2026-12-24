@@ -64,7 +64,7 @@ function cleanJarayed(value) {
   const rooms = Object.create(null);
   for (const [threadID, room] of Object.entries(roomsSource).slice(-500)) {
     if (!ID_RE.test(String(threadID)) || !room || typeof room !== "object" || Array.isArray(room)) continue;
-    const message = String(room.message || "").trim().slice(0, 1200);
+    const message = String(room.message || "").trim();
     if (!message) continue;
     rooms[threadID] = {
       enabled: room.enabled === true,
