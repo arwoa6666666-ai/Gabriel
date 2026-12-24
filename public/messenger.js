@@ -10,6 +10,11 @@
   }
   function toast(msg,bad=false){if(window.toast)window.toast(msg,bad);else alert(msg);}
   function showConnection(connected,updatedAt){const el=$("#messengerConnection");el.textContent=connected?"متصل":"غير متصل";el.className="soft-tag "+(connected?"messenger-online":"messenger-offline");if(updatedAt)el.title="آخر تحديث: "+new Date(updatedAt).toLocaleString();}
+  async function requestDecision(id,accept){
+    await request("/api/messenger/"+session()+"/request",{method:"POST",body:JSON.stringify({threadID:id,accept})});
+    toast(accept?"تم قبول طلب المراسلة.":"تم رفض طلب المراسلة.");
+    setTimeout(refresh,900);
+  }
   async function setManaged(id,enabled){
     const result=await request("/api/messenger/"+session()+"/managed",{method:"POST",body:JSON.stringify({threadID:id,enabled})});
     if(result.enabled)managed.add(id);else managed.delete(id); if(selected===id){$("#messengerCommand").disabled=!result.enabled;$("#messengerCommandForm button").disabled=!result.enabled;} renderItems(lastItems); renderScanResult(lastScan); toast(result.enabled?"تم تفعيل أوامر جبريل لهذا الهدف.":"تم تعطيل أوامر جبريل لهذا الهدف.");
@@ -19,9 +24,11 @@
     lastItems=Array.isArray(items)?items:[];
     $("#messengerListTitle").textContent=({threads:"كل المحادثات",groups:"القروبات",private:"المحادثات الخاصة",requests:"طلبات المراسلة"})[folder]||"المحادثات";
     $("#messengerCount").textContent=lastItems.length;
-    $("#messengerList").innerHTML=lastItems.length?lastItems.map(item=>{const id=threadIdOf(item);const active=managed.has(id);return '<article class="messenger-thread-row"><button class="messenger-thread '+(selected===id?"selected":"")+'" data-thread="'+esc(id)+'"><span class="messenger-thread-avatar">'+(item.isGroup?"群":"✧")+'</span><span class="messenger-thread-copy"><b>'+esc(item.name||"محادثة")+'</b><small>'+esc(item.snippet||"لا توجد معاينة")+'</small><small>ID: '+esc(id)+'</small></span><span class="messenger-thread-meta">'+(item.unreadCount?'<i>'+esc(item.unreadCount)+'</i>':"")+'</span></button><button type="button" class="soft-button messenger-manage-toggle" data-manage="'+esc(id)+'">'+(active?"تعطيل الأوامر":"تفعيل الأوامر")+'</button></article>';}).join(""):'<div class="empty-state">لا توجد عناصر في هذا القسم حالياً.</div>';
+    $("#messengerList").innerHTML=lastItems.length?lastItems.map(item=>{const id=threadIdOf(item);const active=managed.has(id);return '<article class="messenger-thread-row"><button class="messenger-thread '+(selected===id?"selected":"")+'" data-thread="'+esc(id)+'"><span class="messenger-thread-avatar">'+(item.isGroup?"群":"✧")+'</span><span class="messenger-thread-copy"><b>'+esc(item.name||"محادثة")+'</b><small>'+esc(item.snippet||"لا توجد معاينة")+'</small><small>ID: '+esc(id)+'</small></span><span class="messenger-thread-meta">'+(item.unreadCount?'<i>'+esc(item.unreadCount)+'</i>':"")+'</span></button><button type="button" class="soft-button messenger-manage-toggle" data-manage="'+esc(id)+'">'+(active?"تعطيل الأوامر":"تفعيل الأوامر")+'</button>'+(folder==="requests"?'<div class="messenger-request-actions"><button type="button" class="soft-button" data-request-accept="'+esc(id)+'">قبول</button><button type="button" class="soft-button" data-request-reject="'+esc(id)+'">رفض</button></div>':"")+'</article>';}).join(""):'<div class="empty-state">لا توجد عناصر في هذا القسم حالياً.</div>';
     $("#messengerList").querySelectorAll("[data-thread]").forEach(b=>b.addEventListener("click",()=>openThread(b.dataset.thread,b.querySelector("b")?.textContent||"محادثة")));
     $("#messengerList").querySelectorAll("[data-manage]").forEach(b=>b.addEventListener("click",()=>setManaged(b.dataset.manage,!managed.has(b.dataset.manage)).catch(e=>toast(e.message,true))));
+    $("#messengerList").querySelectorAll("[data-request-accept]").forEach(b=>b.addEventListener("click",()=>requestDecision(b.dataset.requestAccept,true).catch(e=>toast(e.message,true))));
+    $("#messengerList").querySelectorAll("[data-request-reject]").forEach(b=>b.addEventListener("click",()=>requestDecision(b.dataset.requestReject,false).catch(e=>toast(e.message,true))));
   }
   function renderMessages(messages){$("#messengerMessages").innerHTML=messages.length?messages.map(m=>'<article class="messenger-bubble"><b>'+esc(m.senderName||m.senderID||"مستخدم")+'</b><small>ID: '+esc(m.senderID||"—")+'</small><p>'+esc(m.body||(m.isUnsent?"تم إلغاء إرسال الرسالة":"رسالة مرفقة"))+'</p><small>'+ (m.timestamp?new Date(m.timestamp).toLocaleString():"")+'</small></article>').join(""):'<div class="empty-state">لا توجد رسائل محفوظة أو لم يصل سجل المحادثة بعد.</div>';const box=$("#messengerMessages");box.scrollTop=box.scrollHeight;}
   async function refresh(){
