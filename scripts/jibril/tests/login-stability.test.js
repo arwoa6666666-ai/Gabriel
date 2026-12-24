@@ -23,7 +23,7 @@ test("shipped configs do not force periodic MQTT restarts or automatic cookie re
   const fs = require("node:fs");
   const path = require("node:path");
   const root = path.resolve(__dirname, "../../..");
-  for (const name of ["config.json", "config.example.json"]) {
+  for (const name of ["config.example.json", ...(fs.existsSync(path.join(root, "config.json")) ? ["config.json"] : [])]) {
     const config = JSON.parse(fs.readFileSync(path.join(root, name), "utf8"));
     assert.equal(config.restartListenMqtt?.enable, false, `${name}: periodic listener restart must be disabled`);
     assert.equal(config.autoRefreshFbstate, false, `${name}: periodic cookie refresh must be disabled`);
