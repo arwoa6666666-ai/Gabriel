@@ -25,8 +25,8 @@ function sendMsg(api, message, threadID, replyTo) {
 function formatDuration(ms) {
   const n = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
   const d = Math.floor(n / 86400), h = Math.floor(n % 86400 / 3600), m = Math.floor(n % 3600 / 60), s = n % 60;
-  return d ? d + "d " + String(h).padStart(2,"0") + "h " + String(m).padStart(2,"0") + "m"
-    : String(h).padStart(2,"0") + "h " + String(m).padStart(2,"0") + "m " + String(s).padStart(2,"0") + "s";
+  const clock = [h, m, s].map(value => String(value).padStart(2, "0")).join(":");
+  return d ? `${d} يوم، ${clock}` : clock;
 }
 function formatBytes(bytes) {
   const n = Math.max(0, Number(bytes) || 0);
