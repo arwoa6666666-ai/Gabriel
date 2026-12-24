@@ -57,14 +57,16 @@ test("Addlock splits multiple UIDs supplied in one argument", async () => {
 
 test("Addlock reacts to a member-leave event and verifies the API addition", async () => {
   const api = apiMock();
+  const threadID = "444444444";
+  await runCommand(api, ["123456789"], threadID);
   await addlock.handleEvent(api, {
-    threadID: "222222222",
+    threadID,
     logMessageType: "log:unsubscribe",
     logMessageData: { leftParticipantFbId: "777777777" }
   }, () => ({}), () => {}, "888888888");
   const data = addlock._internals.readConfig();
-  assert.equal(data.groups["222222222"].lastStatus, "added_verified");
-  assert.equal(data.groups["222222222"].accounts.length, 0);
+  assert.equal(data.groups[threadID].lastStatus, "added_verified");
+  assert.equal(data.groups[threadID].accounts.length, 0);
   assert.equal(api.addCalls, 1);
 });
 
