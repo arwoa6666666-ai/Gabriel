@@ -444,6 +444,7 @@ function command(name, aliases, description) {
     ...(name === "addlock" ? { onEvent: ({ api, event }) => handlers.addlock.handleEvent?.(api, event, loadData, saveData, String(api.getCurrentUserID())) } : {}),
     ...(name === "devil" ? { onChat: ({ api, event }) => handlers.devil.handleMessage?.(event, String(api.getCurrentUserID()), { api, isDeveloper: developerIds().includes(String(event?.senderID || event?.userID || "")) }) } : {}),
     ...(name === "angel" ? { onChat: ({ api, event }) => handlers.angel.handleMessage?.(event, String(api.getCurrentUserID())) } : {}),
+    ...(name === "nm" ? { onEvent: ({ api, event }) => handlers.nm.handleEvent?.({ api, event, config: commandConfig() }) } : {}),
     ...(name === "admin" ? { onChat: ({ api, event }) => handlers.admin.handleChat?.({ api, event, access: { isDeveloper: developerIds().includes(String(event?.senderID || event?.userID || event?.author || "")) } }) } : {})
   };
 }
