@@ -125,7 +125,7 @@ test("current JIBRIL commands are developer-only and expose required hooks", () 
   const groupinfo = require("../commands/groupinfo");
   const botinfo = require("../commands/botinfo");
   for (const command of [addlock, admin, devil, groupinfo, botinfo]) assert.equal(typeof command, "function");
-  assert.equal(typeof addlock.handleGroupLeave, "function");
+  assert.equal(typeof addlock.handleEvent, "function");
   assert.equal(typeof devil.handleMessage, "function");
   assert.equal(canExecuteCommand({ cmd: "ديفل", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "addlock", isDeveloper: true }), true);
