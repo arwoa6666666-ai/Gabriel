@@ -6,8 +6,8 @@ const info = require("../commands/info");
 
 test("JIBRIL info exposes the expected aliases and compact uptime formatting", () => {
   assert.deepEqual(info.aliases, ["info", "معلومات", "معلوماتي"]);
-  assert.equal(info._internals.formatDuration(65000), "00h 01m 05s");
-  assert.equal(info._internals.formatDuration(90061000), "1d 01h 01m");
+  assert.equal(info._internals.formatDuration(65000), "00:01:05");
+  assert.equal(info._internals.formatDuration(90061000), "1 يوم، 01:01:01");
 });
 
 test("JIBRIL info formats memory and includes all runtime sections in fallback mode", () => {
