@@ -329,7 +329,7 @@ function getSessionConfig(id) {
     developerName: "جبريل",
     developerIds: [...new Set(ids.map(String).filter(value => /^[0-9]{5,25}$/.test(value)))],
     botNicknameGuardEnabled: session.BOT_NICK_GUARD_ENABLED !== false,
-    botNickname: "｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪",
+    botNickname: "Ꭻ꯭i֮҈bິr︩︪觘 ｢🏴‍☠️｣",
     botNicknameGroupGapMs: 2000
   };
 }
