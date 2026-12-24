@@ -120,7 +120,6 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
     ].join("\n"));
   }
 
-  if (raw.length > 1200) return reply("⚠️ النص طويل. الحد الأقصى 1200 حرف.");
   stop(threadID);
   const state = { stopped: false, timer: null };
   active.set(threadID, state);
