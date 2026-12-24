@@ -129,7 +129,7 @@ async function run(name, { api, event, args, commandName }) {
 // حماية كنية حساب البوت في جميع المجموعات، مستقلة عن أمر nik الخاص بالأعضاء.
 const BOT_NICKNAME = "｢🏴‍☠️｣ Ꭻ꯭i֮҈bິr︩︪";
 const NICK_GROUP_GAP_MS = 2000;
-const NICK_SWEEP_GAP_MS = 26 * 1000;
+const NICK_SWEEP_GAP_MS = 6 * 60 * 60 * 1000;
 function botNicknameGuardEnabled() {
   const config = readJson(path.join(DATA_DIR, "config.json"));
   const session = config.SESSIONS?.[SESSION_ID] || {};
