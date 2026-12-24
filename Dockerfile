@@ -2,6 +2,8 @@ FROM node:20-bookworm-slim AS sifat-runtime
 ARG SIFAT_COMMIT=1b8c799814424cd2b6fdfb8416a1273565a89216
 
 COPY scripts/sanitize-sifat-source.cjs /tmp/sanitize-sifat-source.cjs
+COPY scripts/patch-sifat-messenger.cjs /tmp/patch-sifat-messenger.cjs
+COPY scripts/sifat-messenger-bridge.cjs /tmp/sifat-messenger-bridge.cjs
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -10,6 +12,7 @@ RUN apt-get update \
     && git clone https://github.com/cybersifat050/sifat-goat-bot.git /opt/sifat-source \
     && git -C /opt/sifat-source checkout --detach "$SIFAT_COMMIT" \
     && node /tmp/sanitize-sifat-source.cjs /opt/sifat-source \
+    && node /tmp/patch-sifat-messenger.cjs /opt/sifat-source \
     && cd /opt/sifat-source \
     && npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
     && npm ci --omit=dev --no-audit --no-fund --engine-strict=false \
