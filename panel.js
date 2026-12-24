@@ -10,6 +10,32 @@ const { spawn } = require("node:child_process");
 const ROOT = __dirname;
 const DATA_DIR = path.resolve(process.env.JIBRIL_DATA_DIR || path.join(ROOT, "jibril-data"));
 fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+
+// Remove only stale atomic-write leftovers created by this panel/bridge.
+// Never touch appState, account files, SQLite databases, or session folders.
+function cleanupOrphanedAtomicTemps() {
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  let removed = 0;
+  try {
+    for (const name of fs.readdirSync(DATA_DIR)) {
+      if (!/\\.\\d+\\.[a-f0-9]{8}\\.tmp$/.test(name)) continue;
+      const target = path.join(DATA_DIR, name);
+      try {
+        const stat = fs.lstatSync(target);
+        if (stat.isFile() && stat.mtimeMs < cutoff) {
+          fs.unlinkSync(target);
+          removed++;
+        }
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+  } catch (error) {
+    console.warn("[PANEL CLEANUP]", error?.message || error);
+  }
+  if (removed) console.log(`[PANEL CLEANUP] Removed ${removed} stale atomic temp file(s); session data untouched.`);
+}
+cleanupOrphanedAtomicTemps();
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 if (!fs.existsSync(CONFIG_FILE)) {
   const localConfig = path.join(ROOT, "config.json");
@@ -35,6 +61,7 @@ let panelStatusTimer = null;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const processes = new Map();
 const output = new Map(SESSION_IDS.map(id => [id, []]));
+const logForwardState = new Map();
 const SIFAT_BRAND = "Sifat Goat Bot";
 const SIFAT_SOURCE_DIR = path.resolve(process.env.SIFAT_SOURCE_DIR || "/opt/sifat-source");
 const SIFAT_NODE_BINARY = path.resolve(process.env.SIFAT_NODE_BINARY || "/opt/node20/node");
@@ -107,8 +134,19 @@ function pushLog(id, stream, value) {
   for (const line of text.split(/\r?\n/)) {
     if (!line) continue;
     lines.push({ time: new Date().toISOString(), stream, text: line.slice(0, 1200) });
-    // نسخة (منقّحة من الأسرار) إلى stdout حتى تظهر في سجلات Railway وتبقى بعد إعادة التشغيل.
-    (stream === "stderr" || stream === "error" ? console.error : console.log)(`[S${id}:${stream}] ${line.slice(0, 600)}`);
+    // Keep Railway's log rate bounded; retain full recent lines in the panel buffer.
+    const now = Date.now();
+    let forward = logForwardState.get(id);
+    if (!forward) { forward = { lastAt: 0, dropped: 0 }; logForwardState.set(id, forward); }
+    if (now - forward.lastAt >= 250) {
+      if (forward.dropped) console.warn(`[S${id}] suppressed ${forward.dropped} rapid log line(s)`);
+      forward.lastAt = now;
+      forward.dropped = 0;
+      const logger = stream === "stderr" || stream === "error" ? console.warn : console.log;
+      logger(`[S${id}:${stream}] ${line.slice(0, 600)}`);
+    } else {
+      forward.dropped++;
+    }
   }
   if (lines.length > 500) lines.splice(0, lines.length - 500);
 }
@@ -199,6 +237,23 @@ function getStatus(id) {
   };
 }
 
+function readDiskUsage(target) {
+  try {
+    const stat = fs.statfsSync(target);
+    const totalBytes = Number(stat.blocks) * Number(stat.bsize);
+    const freeBytes = Number(stat.bavail) * Number(stat.bsize);
+    const usedBytes = Math.max(0, totalBytes - freeBytes);
+    return {
+      totalBytes,
+      usedBytes,
+      freeBytes,
+      usedPercent: totalBytes > 0 ? Number((usedBytes / totalBytes * 100).toFixed(1)) : null
+    };
+  } catch (error) {
+    return { error: error?.message || String(error) };
+  }
+}
+
 function buildPanelStatus(online = true) {
   const now = Date.now();
   const uptimeSeconds = Math.max(0, Math.floor((now - PANEL_STARTED_AT) / 1000));
@@ -251,6 +306,7 @@ function buildPanelStatus(online = true) {
       totalMemoryMb: Math.round(os.totalmem() / 1024 / 1024),
       freeMemoryMb: Math.round(os.freemem() / 1024 / 1024),
       memoryPercent: Number(((1 - os.freemem() / os.totalmem()) * 100).toFixed(1)),
+      disk: { data: readDiskUsage(DATA_DIR), root: readDiskUsage("/") },
       processUptimeSeconds: Math.floor(process.uptime()),
       systemUptimeSeconds,
       protectionLayers
@@ -272,10 +328,20 @@ function buildPanelStatus(online = true) {
   };
 }
 
+let lastPanelStatusWriteError = { message: "", at: 0 };
+
 function persistPanelStatus(online = true) {
   const status = buildPanelStatus(online);
-  try { writeJsonAtomic(PANEL_STATUS_FILE, status); }
-  catch (error) { console.error("[PANEL STATUS]", error?.message || error); }
+  try {
+    writeJsonAtomic(PANEL_STATUS_FILE, status);
+    lastPanelStatusWriteError = { message: "", at: 0 };
+  } catch (error) {
+    const message = error?.message || String(error);
+    if (message !== lastPanelStatusWriteError.message || Date.now() - lastPanelStatusWriteError.at >= 300000) {
+      console.error("[PANEL STATUS]", message);
+      lastPanelStatusWriteError = { message, at: Date.now() };
+    }
+  }
   return status;
 }
 
@@ -614,7 +680,7 @@ async function handle(req, res) {
   }
 
   if (pathname === "/api/status" && req.method === "GET") {
-    const panel = persistPanelStatus(true);
+    const panel = buildPanelStatus(true);
     const sessions = SESSION_IDS.map(getStatus);
     const totals = sessions.reduce((acc, item) => ({
       messages: acc.messages + item.stats.messages,
@@ -814,7 +880,7 @@ server.requestTimeout = 30000;
 server.listen(PORT, HOST, () => {
   console.log(`[PANEL] Sifat Goat Bot control panel listening on ${HOST}:${PORT}`);
   persistPanelStatus(true);
-  panelStatusTimer = setInterval(() => persistPanelStatus(true), 5000);
+  panelStatusTimer = setInterval(() => persistPanelStatus(true), 30000);
   panelStatusTimer.unref?.();
   if (!["false", "0", "off", ""].includes(String(process.env.AUTO_START_SESSIONS || "false").toLowerCase())) {
     const requested = String(process.env.AUTO_START_SESSION_IDS || "").split(/[\s,;]+/).filter(Boolean);
