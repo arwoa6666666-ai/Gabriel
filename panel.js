@@ -243,11 +243,17 @@ function readDiskUsage(target) {
     const totalBytes = Number(stat.blocks) * Number(stat.bsize);
     const freeBytes = Number(stat.bavail) * Number(stat.bsize);
     const usedBytes = Math.max(0, totalBytes - freeBytes);
+    const totalInodes = Number(stat.files);
+    const freeInodes = Number(stat.ffree);
+    const usedInodes = Math.max(0, totalInodes - freeInodes);
     return {
       totalBytes,
       usedBytes,
       freeBytes,
-      usedPercent: totalBytes > 0 ? Number((usedBytes / totalBytes * 100).toFixed(1)) : null
+      usedPercent: totalBytes > 0 ? Number((usedBytes / totalBytes * 100).toFixed(1)) : null,
+      totalInodes,
+      freeInodes,
+      usedInodesPercent: totalInodes > 0 ? Number((usedInodes / totalInodes * 100).toFixed(1)) : null
     };
   } catch (error) {
     return { error: error?.message || String(error) };
@@ -306,7 +312,7 @@ function buildPanelStatus(online = true) {
       totalMemoryMb: Math.round(os.totalmem() / 1024 / 1024),
       freeMemoryMb: Math.round(os.freemem() / 1024 / 1024),
       memoryPercent: Number(((1 - os.freemem() / os.totalmem()) * 100).toFixed(1)),
-      disk: { data: readDiskUsage(DATA_DIR), root: readDiskUsage("/") },
+      disk: { data: readDiskUsage(DATA_DIR), root: readDiskUsage("/"), tmp: readDiskUsage("/tmp"), source: readDiskUsage(SIFAT_SOURCE_DIR), shm: readDiskUsage("/dev/shm") },
       processUptimeSeconds: Math.floor(process.uptime()),
       systemUptimeSeconds,
       protectionLayers
