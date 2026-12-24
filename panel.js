@@ -16,7 +16,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
 try {
   let removed = 0;
   for (const entry of fs.readdirSync(DATA_DIR, { withFileTypes: true })) {
-    if (!entry.isFile() || !/^[A-Za-z0-9._-]+\\.json\\.\\d+\\.[a-f0-9]{8}\\.tmp$/.test(entry.name)) continue;
+    if (!entry.isFile() || !/^[A-Za-z0-9._-]+\.json\.\d+(?:\.[a-f0-9]{8})?\.tmp$/.test(entry.name)) continue;
     try { fs.rmSync(path.join(DATA_DIR, entry.name), { force: true }); removed++; } catch {}
   }
   if (removed) console.log(`[PANEL CLEANUP] Removed ${removed} abandoned atomic-write temp file(s).`);
