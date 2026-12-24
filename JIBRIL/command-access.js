@@ -13,7 +13,7 @@ const COMMAND_ALIASES = new Map([
   ["addlok", "addlok"],
   ["admin", "admin"], ["ادارة", "admin"], ["إدارة", "admin"],
   ["groupinfo", "groupinfo"], ["boxinfo", "groupinfo"], ["مجموعة", "groupinfo"],
-  ["botinfo", "botinfo"], ["binfo", "botinfo"], ["معلومات", "botinfo"]
+  ["botinfo", "botinfo"], ["binfo", "botinfo"]
 ]);
 
 function canonicalCommand(value) {
