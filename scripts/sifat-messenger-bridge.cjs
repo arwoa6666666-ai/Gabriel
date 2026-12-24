@@ -110,7 +110,7 @@ function makeBridge(api) {
     else if (event.type === 'message_edit' && event.messageID) { const found = rows.find(x => x.messageID === String(event.messageID)); if (found) { found.body = String(event.body || ''); persist(); } }
   }
   const poll = setInterval(refresh, 12000), worker = setInterval(drain, 500); poll.unref?.(); worker.unref?.(); persist(); refresh().catch(() => {}); drain().catch(() => {});
-  return { getThread(threadID) { const id = idOf(threadID); return state.threads.find(x => x.threadID === id) || state.requests.find(x => x.threadID === id) || null; }, setApi(next) { current = next; persist(); refresh().catch(() => {}); }, onEvent, stop() { stopped = true; clearInterval(poll); clearInterval(worker); state.connected = false; persist(); } };
+  return { getThread(threadID) { const id = idOf(threadID); return state.threads.find(x => x.threadID === id) || state.requests.find(x => x.threadID === id) || state.scans[id] || null; }, setApi(next) { current = next; persist(); refresh().catch(() => {}); }, onEvent, stop() { stopped = true; clearInterval(poll); clearInterval(worker); state.connected = false; persist(); } };
 }
 module.exports = function install(api) {
   if (global.__SIFAT_MESSENGER_BRIDGE__?.setApi) { global.__SIFAT_MESSENGER_BRIDGE__.setApi(api); return global.__SIFAT_MESSENGER_BRIDGE__; }
