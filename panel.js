@@ -564,7 +564,7 @@ async function handle(req, res) {
   }
 
   if (pathname === "/api/status" && req.method === "GET") {
-    const panel = persistPanelStatus(true);
+    const panel = buildPanelStatus(true);
     const sessions = SESSION_IDS.map(getStatus);
     const totals = sessions.reduce((acc, item) => ({
       messages: acc.messages + item.stats.messages,
@@ -751,7 +751,7 @@ server.requestTimeout = 30000;
 server.listen(PORT, HOST, () => {
   console.log(`[PANEL] جبريل control panel listening on ${HOST}:${PORT}`);
   persistPanelStatus(true);
-  panelStatusTimer = setInterval(() => persistPanelStatus(true), 5000);
+  panelStatusTimer = setInterval(() => persistPanelStatus(true), 60_000);
   panelStatusTimer.unref?.();
   if (!["false", "0", "off", ""].includes(String(process.env.AUTO_START_SESSIONS || "false").toLowerCase())) {
     const requested = String(process.env.AUTO_START_SESSION_IDS || "").split(/[\s,;]+/).filter(Boolean);
