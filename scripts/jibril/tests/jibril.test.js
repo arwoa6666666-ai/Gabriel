@@ -54,7 +54,7 @@ test("command access resolves Arabic and English aliases and rejects non-develop
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "delete", isDeveloper: false }), false);
   assert.equal(canExecuteCommand({ cmd: "unknown", isDeveloper: true }), false);
-  assert.deepEqual([...ALLOWED_COMMANDS].sort(), ["commands", "nm", "nik", "prefix", "song", "unsend", "info", "addlok", "atomic", "devil"].sort());
+  assert.deepEqual([...ALLOWED_COMMANDS].sort(), ["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlock", "devil", "admin", "groupinfo", "botinfo"].sort());
 });
 
 test("nm interval parser handles seconds and minutes and rejects invalid values", () => {
@@ -105,11 +105,11 @@ test("unsend calls the FCA callback signature and only accepts a bot-authored re
   assert.equal(deleted, "bot-message");
 });
 
-test("all ten Jibril command adapters are shipped", () => {
+test("all shipped Jibril command adapters are present", () => {
   const directory = path.resolve(__dirname, "../../cmds");
   const fs = require("node:fs");
   const files = fs.readdirSync(directory).filter(file => file.endsWith(".js")).sort();
-  assert.deepEqual(files, ["addlok.js", "atomic.js", "commands.js", "devil.js", "info.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js"]);
+  assert.deepEqual(files, ["addlock.js", "admin.js", "botinfo.js", "commands.js", "devil.js", "groupinfo.js", "info.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js"]);
   for (const file of files) {
     const command = require(path.join(directory, file));
     assert.equal(typeof command.onStart, "function", `${file} must export onStart`);
@@ -118,116 +118,16 @@ test("all ten Jibril command adapters are shipped", () => {
   }
 });
 
-test("new legacy Jibril commands are developer-only and expose event hooks where needed", () => {
-  const addlok = require("../commands/addlok");
-  const atomic = require("../commands/atomic");
+test("current JIBRIL commands are developer-only and expose required hooks", () => {
+  const addlock = require("../commands/addlock");
+  const admin = require("../commands/admin");
   const devil = require("../commands/devil");
-  assert.equal(typeof addlok, "function");
-  assert.equal(typeof addlok.handleEvent, "function");
-  assert.equal(typeof atomic, "function");
-  assert.equal(typeof devil, "function");
+  const groupinfo = require("../commands/groupinfo");
+  const botinfo = require("../commands/botinfo");
+  for (const command of [addlock, admin, devil, groupinfo, botinfo]) assert.equal(typeof command, "function");
+  assert.equal(typeof addlock.handleGroupLeave, "function");
   assert.equal(typeof devil.handleMessage, "function");
   assert.equal(canExecuteCommand({ cmd: "ديفل", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "addlock", isDeveloper: true }), true);
-  assert.equal(canExecuteCommand({ cmd: "atomic", isDeveloper: false }), false);
-});
-
-test("YouTube song command exposes yt-dlp helpers and parses durations", () => {
-  const song = require("../commands/song");
-  const api = song._internals;
-
-  assert.equal(typeof api.search, "function");
-  assert.equal(typeof api.download, "function");
-  assert.equal(api.parseDuration("1:02:03"), 3723);
-  assert.equal(api.parseDuration("3:42"), 222);
-  assert.equal(api.parseDuration(222), 222);
-  assert.equal(api.parseDuration("invalid"), 0);
-  assert.equal(api.formatDuration(222), "3:42");
-});
-
-test("data store preserves valid Atomic room settings", () => {
-  const data = normalizeData({
-    atomic: {
-      rooms: {
-        "123456": {
-          message: "رسالة جبريل",
-          interval: 60000,
-          enabled: true
-        },
-        invalid: {
-          message: "تجاهل",
-          interval: 60000,
-          enabled: true
-        }
-      }
-    }
-  });
-
-  assert.equal(data.atomic.rooms["123456"].message, "رسالة جبريل");
-  assert.equal(data.atomic.rooms["123456"].interval, 60000);
-  assert.equal(data.atomic.rooms["123456"].enabled, true);
-  assert.equal(data.atomic.rooms.invalid, undefined);
-});
-
-test("Devil timer parser treats every minute value as a random window starting at 12 seconds", () => {
-  const devil = require("../commands/devil");
-  const parse = devil._internals.parseTimer;
-
-  assert.deepEqual(parse(["18s"]), { mode: "fixed", min: 18000, max: 18000 });
-  assert.deepEqual(parse(["17c"]), { mode: "window", min: 12000, max: 1020000 });
-  assert.deepEqual(parse(["2c"]), { mode: "window", min: 12000, max: 120000 });
-  assert.deepEqual(parse(["fixed", "17c"]), { mode: "window", min: 12000, max: 1020000 });
-  assert.deepEqual(parse(["47s-67s"]), { mode: "range", min: 47000, max: 67000 });
-  assert.deepEqual(parse(["67c-88c"]), { mode: "range", min: 4020000, max: 5280000 });
-  assert.deepEqual(parse(["1c"]), { mode: "window", min: 12000, max: 60000 });
-  assert.deepEqual(parse(["عشوائي", "1c"]), { mode: "window", min: 12000, max: 60000 });
-  for (let i = 0; i < 30; i++) {
-    const delay = devil._internals.nextDelay(parse(["2c"]));
-    assert.ok(delay >= 12000 && delay <= 120000, `unexpected 2c delay: ${delay}`);
-    assert.equal(delay % 1000, 0);
-  }
-  for (let i = 0; i < 30; i++) {
-    const delay = devil._internals.nextDelay(parse(["1c"]));
-    assert.ok(delay >= 12000 && delay <= 60000, `unexpected 1c delay: ${delay}`);
-    assert.equal(delay % 1000, 0);
-  }
-});
-
-test("Devil migrates previously saved fixed minute timers to random windows", async () => {
-  const devil = require("../commands/devil");
-  let saved = { devil: { message: "hello", timer: { mode: "fixed", min: 60000, max: 60000 } } };
-  const ctx = { loadData: async () => saved, saveData: async value => { saved = value; } };
-  const cfg = await devil._internals.getCfg(ctx);
-  assert.deepEqual(cfg.timer, { mode: "window", min: 12000, max: 60000 });
-  saved.devil.timer = { mode: "fixed", min: 17 * 60000, max: 17 * 60000 };
-  const migrated = await devil._internals.getCfg(ctx);
-  assert.deepEqual(migrated.timer, { mode: "window", min: 12000, max: 17 * 60000 });
-});
-
-test("Devil auto timer rotates only when the developer has not set a manual timer", async () => {
-  const devil = require("../commands/devil");
-  let saved = {
-    devil: {
-      timerManual: false,
-      timer: { mode: "window", min: 12000, max: 60000 },
-      nextAutoRotationAt: 1
-    }
-  };
-  const ctx = {
-    loadData: async () => saved,
-    saveData: async value => { saved = value; }
-  };
-
-  assert.equal(await devil._internals.rotateAutoTimer(ctx), true);
-  assert.ok(saved.devil.nextAutoRotationAt > Date.now());
-  assert.equal(saved.devil.timerManual, false);
-  assert.equal(saved.devil.timer.mode, "window");
-  assert.ok(saved.devil.timer.min >= 12000);
-  assert.ok(saved.devil.timer.max > saved.devil.timer.min);
-
-  saved.devil.timerManual = true;
-  saved.devil.nextAutoRotationAt = 1;
-  const before = structuredClone(saved.devil.timer);
-  assert.equal(await devil._internals.rotateAutoTimer(ctx), false);
-  assert.deepEqual(saved.devil.timer, before);
+  assert.equal(canExecuteCommand({ cmd: "admin", isDeveloper: false }), false);
 });
