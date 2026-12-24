@@ -20,7 +20,7 @@ const legacyImportMatches = loginSource.match(legacyFcaImport) || [];
 if (legacyImportMatches.length !== 1) {
   throw new Error('Expected exactly one ws3-fca import token in Sifat login.js; found ' + legacyImportMatches.length);
 }
-loginSource = loginSource.replace(legacyFcaImport, "'nexus-fca'");
+loginSource = loginSource.replace(legacyFcaImport, "nexus-fca");
 if (!loginSource.includes("'nexus-fca'")) throw new Error('Nexus-FCA import replacement failed');
 fs.writeFileSync(loginFile, loginSource);
 
