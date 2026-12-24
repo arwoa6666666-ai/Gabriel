@@ -27,7 +27,6 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
     lines.push(`• ${prefix}${name}  (${prefix}${alias})`, `  ${description}`);
   }
   lines.push("", `ℹ️ البادئة الحالية: ${prefix}`, "🔒 جميع الأوامر للمطور المسجل فقط.");
-  return api.sendMessage(lines.join("
-"), threadID, (err) => { if (err) console.error("[جبريل COMMANDS]", err.message || err); }, event?.messageID);
+  return api.sendMessage(lines.join("\n"), threadID, (err) => { if (err) console.error("[جبريل COMMANDS]", err.message || err); }, event?.messageID);
 };
 module.exports.aliases = ["help", "اوامر", "الأوامر", "الاوامر", "مساعدة"];
