@@ -482,6 +482,10 @@ function launchSifatProcess(id, runtimeDir) {
   const account = path.join(runtimeDir, "account.txt");
   if (!fs.existsSync(account)) throw new Error("ملف تسجيل الدخول للجلسة غير موجود.");
   const childEnv = { ...process.env, NODE_ENV: "panel", SIFAT_SESSION_ID: id };
+  // The isolated session runs from /data, while production dependencies are installed
+  // with the pinned Sifat source under /opt/sifat-source/node_modules.
+  childEnv.NODE_PATH = [SIFAT_SOURCE_DIR, path.join(SIFAT_SOURCE_DIR, "node_modules"), process.env.NODE_PATH || ""]
+    .filter(Boolean).join(path.delimiter);
   // Persist Nexus-FCA cookie refreshes directly to the panel-managed, per-session
   // AppState file on the Railway volume (never to an implicit cwd/cache path).
   childEnv.NEXUS_APPSTATE_PATH = sessionPaths(id).appState;
