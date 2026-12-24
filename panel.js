@@ -6,6 +6,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const os = require("node:os");
 const { spawn } = require("node:child_process");
+const { start: startStorageReport } = require("./scripts/storage-report");
 
 const ROOT = __dirname;
 const DATA_DIR = path.resolve(process.env.JIBRIL_DATA_DIR || path.join(ROOT, "jibril-data"));
@@ -750,6 +751,7 @@ server.requestTimeout = 30000;
 
 server.listen(PORT, HOST, () => {
   console.log(`[PANEL] جبريل control panel listening on ${HOST}:${PORT}`);
+  startStorageReport(DATA_DIR);
   persistPanelStatus(true);
   panelStatusTimer = setInterval(() => persistPanelStatus(true), 60_000);
   panelStatusTimer.unref?.();
