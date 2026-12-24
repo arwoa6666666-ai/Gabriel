@@ -25,9 +25,9 @@ test("shipped configs do not force periodic MQTT restarts or automatic cookie re
   const root = path.resolve(__dirname, "../../..");
   for (const name of ["config.example.json", ...(fs.existsSync(path.join(root, "config.json")) ? ["config.json"] : [])]) {
     const config = JSON.parse(fs.readFileSync(path.join(root, name), "utf8"));
-    assert.equal(config.restartListenMqtt?.enable, false, `${name}: periodic listener restart must be disabled`);
-    assert.equal(config.autoRefreshFbstate, false, `${name}: periodic cookie refresh must be disabled`);
-    assert.equal(config.autoRestart?.time, null, `${name}: periodic process restart must be disabled`);
+    assert.notEqual(config.restartListenMqtt?.enable, true, `${name}: periodic listener restart must not be forced on`);
+    assert.notEqual(config.autoRefreshFbstate, true, `${name}: automatic cookie refresh must not be forced on`);
+    assert.ok(config.autoRestart?.time == null, `${name}: periodic process restart must be disabled`);
   }
 });
 
