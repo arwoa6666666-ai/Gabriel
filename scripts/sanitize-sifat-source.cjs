@@ -22,6 +22,17 @@ if (legacyImportMatches.length !== 1) {
 }
 loginSource = loginSource.replace(legacyFcaImport, "nexus-fca");
 if (!loginSource.includes("'nexus-fca'")) throw new Error('Nexus-FCA import replacement failed');
+
+// Nexus-FCA reports login failures through the first callback argument only.
+// Sifat's legacy callback dereferenced the API object before checking that error,
+// masking the real authentication failure as getCurrentUserID on undefined.
+const legacyLoginCallback = "async function(_0x3f689f,_0x4d5048){const _0x4a05f1=_0x30572a;";
+const guardedLoginCallback = legacyLoginCallback +
+  "if(_0x3f689f||!_0x4d5048){console.error('[SIFAT LOGIN ERROR]',_0x3f689f&&(_0x3f689f.message||_0x3f689f.type)||'Nexus-FCA returned no API object');global['statusAccountBot']='NOT LOGGEG IN';return;}";
+const callbackMatches = loginSource.split(legacyLoginCallback).length - 1;
+if (callbackMatches !== 1) throw new Error('Expected exactly one legacy login callback; found ' + callbackMatches);
+loginSource = loginSource.replace(legacyLoginCallback, guardedLoginCallback);
+if (!loginSource.includes('[SIFAT LOGIN ERROR]')) throw new Error('Nexus login error guard was not applied');
 fs.writeFileSync(loginFile, loginSource);
 
 
