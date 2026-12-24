@@ -51,4 +51,4 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   return send(api, lines.join("\n"), threadID, event?.messageID);
 };
 
-module.exports.aliases = ["binfo", "معلومات"];
+module.exports.aliases = ["binfo"];
