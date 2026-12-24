@@ -58,9 +58,15 @@ function readJson(file, fallback = {}) {
 
 function writeJsonAtomic(file, value) {
   const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs.writeFileSync(temp, JSON.stringify(value, null, 2), { mode: 0o600 });
-  fs.renameSync(temp, file);
-  try { fs.chmodSync(file, 0o600); } catch {}
+  try {
+    fs.writeFileSync(temp, JSON.stringify(value, null, 2), { mode: 0o600 });
+    fs.renameSync(temp, file);
+    try { fs.chmodSync(file, 0o600); } catch {}
+  } catch (error) {
+    // Remove only the temporary file created by this write; never touch AppState or user data.
+    try { fs.rmSync(temp, { force: true }); } catch {}
+    throw error;
+  }
 }
 
 function migratePanelConfig() {
@@ -82,7 +88,17 @@ function migratePanelConfig() {
       if (session.DEV_NAME !== "جبريل") { session.DEV_NAME = "جبريل"; changed = true; }
     }
   }
-  if (changed) writeJsonAtomic(CONFIG_FILE, config);
+  if (changed) {
+    try {
+      writeJsonAtomic(CONFIG_FILE, config);
+    } catch (error) {
+      if (error?.code === "ENOSPC" || error?.code === "EDQUOT") {
+        console.error("[PANEL CONFIG] مساحة التخزين ممتلئة؛ تم تخطي ترحيل الإعدادات الاختياري دون حذف بيانات الجلسات.");
+        return;
+      }
+      throw error;
+    }
+  }
 }
 
 migratePanelConfig();
