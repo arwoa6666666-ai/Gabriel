@@ -47,7 +47,8 @@ COPY package*.json ./
 RUN npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
     && npm ci --omit=dev --no-audit --no-fund
 COPY . .
-RUN mkdir -p /data && chown -R node:node /app /data
+RUN mkdir -p /data /opt/sifat-source/node_modules/nexus-fca/Fca_Database \
+    && chown -R node:node /app /data /opt/sifat-source/node_modules/nexus-fca/Fca_Database
 
 EXPOSE 3000
 CMD ["sh", "-c", "chown -R node:node \"$JIBRIL_DATA_DIR\" && exec gosu node node index.js"]
