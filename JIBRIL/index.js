@@ -2,8 +2,12 @@
 
 const fs = require("node:fs");
 
-const { login: fcaLogin } = require("fca-nx");
-const { createFcaNxCompat } = require("./fca-nx-compat");
+const { resolveFcaEngine, loginWithFcaEngine } = require("./fca-engine");
+const FCA_ENGINE = resolveFcaEngine();
+const fcaLogin = (credentials, options, callback) => {
+  loginWithFcaEngine(FCA_ENGINE, credentials.appState, options)
+    .then(api => callback(null, api), error => callback(error, null));
+};
 const path = require("node:path");
 const os = require("node:os");
 const stats = require("./stats");
@@ -326,7 +330,7 @@ fcaLogin({ appState }, {
     return;
   }
 
-  const api = createGuardedApi(createFcaNxCompat(client), sessionStability);
+  const api = createGuardedApi(client, sessionStability);
 
   try {
     currentBotId = String(api.getCurrentUserID?.() || "");
