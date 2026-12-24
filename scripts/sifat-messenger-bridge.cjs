@@ -79,7 +79,11 @@ function makeBridge(api) {
       const text = String(job.text || '').trim(); if (!text || text.length > 5000) throw new Error('Message must contain 1–5000 characters');
       const result = await call(current, 'sendMessage', [text, id]);
       const rows = state.history[id] || [];
-      if (result?.messageID || result?.messageId) rows.push(messageOf({ messageID: result.messageID || result.messageId, senderID: current.getCurrentUserID?.() || '', body: text, timestamp: Date.now() }));
+      const senderID = String(current.getCurrentUserID?.() || '');
+      const sentAt = Date.now();
+      const messageID = typeof result === 'string' ? result : (result?.messageID || result?.messageId || ('panel-' + sentAt));
+      const alreadyAdded = rows.some(item => item.senderID === senderID && item.body === text && Math.abs(Number(item.timestamp) - sentAt) < 15000);
+      if (!alreadyAdded) rows.push(messageOf({ messageID, senderID, body: text, timestamp: sentAt }));
       state.history[id] = rows.slice(-maxMessages); action('send', id, true); return;
     }
     if (job.action === 'request') { if (typeof job.accept !== 'boolean') throw new Error('Invalid request action'); await call(current, 'handleMessageRequest', [id, job.accept]); await refresh(); action('request', id, true); return; }
