@@ -29,7 +29,7 @@ const dispatcherPatch = [
 "  return dispatch({ type: 'message', threadID: id, senderID: developer, body, messageID: 'panel-' + Date.now() + '-' + Math.random().toString(36).slice(2), mentions: {}, attachments: [], ...(thread?.isGroup ? { isGroup: true, participantIDs: thread.participantIDs || [] } : {}) });",
 "};\n"
 ].join('\n');
-const listenPatch = dispatcherPatch + listenMarker + "require('./messenger-bridge.cjs')(_0x4d5048);";
+const listenPatch = dispatcherPatch + listenMarker + "require('../../messenger-bridge.cjs')(_0x4d5048);";
 if (source.split(listenMarker).length - 1 !== 1) throw new Error('Expected exactly one Sifat listenMqtt registration marker.');
 source = source.replace(listenMarker, listenPatch);
 fs.writeFileSync(loginFile, source);
