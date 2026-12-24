@@ -25,7 +25,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     NODE_ENV=production \
     JIBRIL_DATA_DIR=/data \
     SIFAT_SOURCE_DIR=/opt/sifat-source \
-    SIFAT_SOURCE_COMMIT=nexus-fca-4.4.1-messenger-bridge-2026-12-24-r2 \
+    SIFAT_SOURCE_COMMIT=nexus-fca-4.4.1-messenger-bridge-2026-12-24-r3 \
     SIFAT_NODE_BINARY=/opt/node20/node \
     YTDLP_PATH=/opt/yt-dlp/bin/yt-dlp
 
