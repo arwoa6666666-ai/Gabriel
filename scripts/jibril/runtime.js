@@ -43,9 +43,14 @@ async function waitBeforeCommandReply(api, threadID) {
 const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")) || {}; } catch { return {}; } };
 function writeJson(file, value) {
   const temporary = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(value, null, 2), { mode: 0o600 });
-  fs.renameSync(temporary, file);
-  try { fs.chmodSync(file, 0o600); } catch {}
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(value, null, 2), { mode: 0o600 });
+    fs.renameSync(temporary, file);
+    try { fs.chmodSync(file, 0o600); } catch {}
+  } catch (error) {
+    try { fs.rmSync(temporary, { force: true }); } catch {}
+    throw error;
+  }
 }
 const loadData = () => normalizeData(readJson(DATA_FILE));
 const saveData = data => writeJson(DATA_FILE, normalizeData(data));
@@ -70,7 +75,7 @@ function commandConfig() {
   return { BOT_NAME: "جبريل", DEV_NAME: "جبريل", DEV_IDS: ids, DEV_ID: ids[0] || "" };
 }
 
-const names = ["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlock", "devil", "admin"];
+const names = ["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlock", "devil", "admin", "groupinfo", "botinfo"];
 const handlers = Object.fromEntries(names.map(name => [name, require(`./commands/${name}`)]));
 
 function rememberMessage(messageID) {
@@ -234,14 +239,20 @@ async function start(api) {
   if (started) return;
   started = true;
   const botID = String(api.getCurrentUserID());
-  installOperationGuard(api, { minGapMs: 1, maxBackoffMs: 15 * 60 * 1000 });
+  installOperationGuard(api, { minGapMs: 1000, baseBackoffMs: 60 * 1000, maxBackoffMs: 15 * 60 * 1000 });
   const currentData = await loadData();
   if (global.GoatBot?.config && currentData.prefix) global.GoatBot.config.prefix = currentData.prefix;
 
-  const beat = () => writeJson(STATUS_FILE, {
-    online: true, botId: botID, sessionId: SESSION_ID, startedAt: new Date(startedAt).toISOString(),
-    updatedAt: new Date().toISOString(), runtime: { node: process.version, platform: process.platform, arch: process.arch }
-  });
+  const beat = () => {
+    try {
+      writeJson(STATUS_FILE, {
+        online: true, botId: botID, sessionId: SESSION_ID, startedAt: new Date(startedAt).toISOString(),
+        updatedAt: new Date().toISOString(), runtime: { node: process.version, platform: process.platform, arch: process.arch }
+      });
+    } catch (error) {
+      console.error("[جبريل STATUS] تعذر حفظ ملف الحالة؛ تستمر الجلسة دون حذف بياناتها:", String(error?.message || error).slice(0, 160));
+    }
+  };
   const saveCookies = () => {
     try {
       const fresh = api.getAppState();
@@ -381,7 +392,7 @@ async function processMessengerQueue() {
       const source = raw.startsWith(prefix) ? raw.slice(prefix.length).trim() : raw;
       const parts = source.split(/\s+/).filter(Boolean);
       const requested = String(parts.shift() || "").toLowerCase();
-      const aliases = { help:"commands",اوامر:"commands",ابتايم:"uptime",uptime:"uptime",بادئة:"prefix",كنيات:"nik",اسم:"nm",اغنية:"song",delete:"unsend" };
+      const aliases = { help:"commands",اوامر:"commands",ابتايم:"uptime",uptime:"uptime",بادئة:"prefix",كنيات:"nik",اسم:"nm",اغنية:"song",delete:"unsend",groupinfo:"groupinfo",boxinfo:"groupinfo",مجموعة:"groupinfo",botinfo:"botinfo",binfo:"botinfo" };
       const name = aliases[requested] || requested;
       if (!names.includes(name)) throw new Error("الأمر غير معروف أو غير متاح.");
       const owner = developerIds()[0];

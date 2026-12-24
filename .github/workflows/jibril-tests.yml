@@ -20,4 +20,4 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run Addlok regression tests
-        run: node --test scripts/jibril/tests/addlok-performance.test.js
+        run: node --test scripts/jibril/tests/addlok-performance.test.js scripts/jibril/tests/sifat-safe-commands.test.js scripts/jibril/tests/info.test.js

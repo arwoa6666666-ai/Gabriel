@@ -146,6 +146,8 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   const room = roomFor(data, targetTid);
   const command = offset ? String(rest[1] || "").toLowerCase() : action;
   const values = rest.slice(offset + 1);
+  const looksLikeProfileList = command.split(/[\s,]+/).filter(Boolean)
+    .some(value => ID_RE.test(value) || value.toLowerCase().startsWith("http://") || value.toLowerCase().startsWith("https://"));
   if (["on", "تشغيل", "enable"].includes(command)) {
     room.enabled = true; writeConfig(data);
     return reply("✅ ADDLOCK مفعّل لهذه المجموعة.\n" + describeRoom(room, targetTid));
@@ -163,7 +165,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
     room.accounts = []; room.cursor = 0; writeConfig(data);
     return reply("🧹 تم مسح حسابات ADDLOCK المحفوظة لهذه المجموعة.");
   }
-  if (["link", "links", "uid", "save", "حفظ", "اضافة", "إضافة"].includes(command) || ID_RE.test(command) || command.startsWith("http://") || command.startsWith("https://")) {
+  if (["link", "links", "uid", "save", "حفظ", "اضافة", "إضافة"].includes(command) || looksLikeProfileList) {
     const inputValues = ["link", "links", "uid", "save", "حفظ", "اضافة", "إضافة"].includes(command) ? values : rest.slice(offset);
     const rawValues = inputValues.flatMap(value => String(value).split(/[\s,]+/)).filter(Boolean);
     if (!rawValues.length) return reply("أرسل UID أو رابط الحساب بعد كلمة link.");

@@ -2,101 +2,120 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const addlok = require("../commands/addlok");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
-function fixture({ busy = false, cursor = 0 } = {}) {
-  const data = {
-    addlok: {
-      list: [{ uid: "11111111111", name: "one" }, { uid: "22222222222", name: "two" }],
-      rooms: { "55555555555": { enabled: true, busy, cursor } }
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "jibril-addlock-test-"));
+process.env.JIBRIL_DATA_DIR = dataDir;
+process.env.JIBRIL_SESSION_ID = "1";
+const addlock = require("../commands/addlock");
+const configFile = addlock._internals.CONFIG_FILE;
+const threadID = "55555555555";
+const botID = "12345678901";
+const accountID = "11111111111";
+
+function resetConfig(room = {}) {
+  addlock._internals.writeConfig({
+    version: 1,
+    groups: {
+      [threadID]: {
+        enabled: true,
+        accounts: [{ uid: accountID, source: "test" }],
+        cursor: 0,
+        ...room
+      }
     }
-  };
-  let saves = 0;
+  });
+}
+
+function event(messageID = "leave-event-1", type = "log:unsubscribe", leftUID = "99999999999") {
   return {
-    data,
-    get saves() { return saves; },
-    loadData: () => data,
-    saveData: value => { saves++; assert.equal(value, data); }
+    threadID,
+    messageID,
+    logMessageType: type,
+    logMessageData: { leftParticipantFbId: leftUID }
   };
 }
 
-function leaveEvent() {
-  return {
-    threadID: "55555555555",
-    logMessageType: "log:unsubscribe",
-    logMessageData: { leftParticipantFbId: "99999999999" }
-  };
-}
-
-test("Addlok starts the API before any disk save and persists timing after completion", async () => {
-  const state = fixture();
+function apiFixture({ failAdd = false, delayMs = 0 } = {}) {
+  const members = new Set();
   const calls = [];
-  const api = {
-    addUserToGroup(uid, tid, callback) {
-      calls.push({ uid, tid });
-      assert.equal(state.saves, 0, "must not write the busy flag before the API request");
-      callback(null, { ok: true });
+  return {
+    calls,
+    api: {
+      getThreadInfo(tid, callback) {
+        calls.push(["getThreadInfo", tid]);
+        const value = { participantIDs: [...members] };
+        if (delayMs) setTimeout(() => callback(null, value), delayMs);
+        else callback(null, value);
+      },
+      addUserToGroup(uid, tid, callback) {
+        calls.push(["addUserToGroup", uid, tid]);
+        if (failAdd) return callback(new Error("temporary failure"));
+        members.add(String(uid));
+        if (delayMs) setTimeout(() => callback(null, { ok: true }), delayMs);
+        else callback(null, { ok: true });
+      }
     }
   };
+}
 
-  await addlok.handleEvent(api, leaveEvent(), state.loadData, state.saveData, "12345678901");
-
-  assert.deepEqual(calls, [{ uid: "11111111111", tid: "55555555555" }]);
-  assert.equal(state.data.addlok.rooms["55555555555"].cursor, 1);
-  assert.equal(state.data.addlok.rooms["55555555555"].busy, false);
-  assert.equal(state.data.addlok.rooms["55555555555"].lastApiStatus, "completed");
-  assert.equal(typeof state.data.addlok.rooms["55555555555"].lastApiResponseMs, "number");
-  assert.equal(typeof state.data.addlok.rooms["55555555555"].lastEventToApiMs, "number");
-  assert.equal(typeof state.data.addlok.rooms["55555555555"].lastHandlerMs, "number");
-  assert.equal(state.saves, 1);
+test.after(() => {
+  for (const timer of addlock._internals.roomRetryTimers.values()) clearTimeout(timer);
+  fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-test("Addlok coalesces simultaneous leave events in the same room", async () => {
-  const state = fixture();
-  let calls = 0;
-  let finish;
-  const api = {
-    addUserToGroup(uid, tid, callback) {
-      calls++;
-      finish = callback;
-    }
-  };
+test("Addlock adds one saved account and consumes it only after membership verification", async () => {
+  resetConfig();
+  const fixture = apiFixture();
 
-  const first = addlok.handleEvent(api, leaveEvent(), state.loadData, state.saveData, "12345678901");
-  const second = addlok.handleEvent(api, leaveEvent(), state.loadData, state.saveData, "12345678901");
-  assert.equal(calls, 1);
-  finish(null, { ok: true });
-  await Promise.all([first, second]);
-  assert.equal(state.data.addlok.rooms["55555555555"].cursor, 1);
+  await addlock.handleEvent(fixture.api, event(), () => ({}), () => {}, botID);
+
+  const room = addlock._internals.readConfig().groups[threadID];
+  assert.deepEqual(fixture.calls.map(call => call[0]), ["getThreadInfo", "addUserToGroup", "getThreadInfo"]);
+  assert.equal(room.accounts.length, 0);
+  assert.equal(room.lastStatus, "added_verified");
+  assert.equal(room.lastAccount, accountID);
 });
 
-test("Addlok ignores a stale persisted busy flag and does not advance cursor on API failure", async () => {
-  const state = fixture({ busy: true, cursor: 0 });
-  const api = {
-    addUserToGroup(uid, tid, callback) {
-      callback(new Error("temporary failure"));
-    }
-  };
+test("Addlock coalesces duplicate leave events while a room operation is in flight", async () => {
+  resetConfig();
+  const fixture = apiFixture({ delayMs: 15 });
+  const sameEvent = event("same-event-id");
 
-  await addlok.handleEvent(api, leaveEvent(), state.loadData, state.saveData, "12345678901");
+  await Promise.all([
+    addlock.handleEvent(fixture.api, sameEvent, () => ({}), () => {}, botID),
+    addlock.handleEvent(fixture.api, sameEvent, () => ({}), () => {}, botID)
+  ]);
 
-  const room = state.data.addlok.rooms["55555555555"];
-  assert.equal(room.cursor, 0);
-  assert.equal(room.busy, false);
-  assert.equal(room.lastApiStatus, "failed");
-  assert.match(room.lastApiError, /temporary failure/);
+  assert.equal(fixture.calls.filter(call => call[0] === "addUserToGroup").length, 1);
+  assert.equal(addlock._internals.readConfig().groups[threadID].lastStatus, "added_verified");
 });
 
-test("Addlok ignores non-leave events, bot departures and disabled rooms", async () => {
-  const state = fixture();
-  let calls = 0;
-  const api = { addUserToGroup() { calls++; } };
+test("Addlock ignores a stale legacy busy flag and keeps the account after API failure", async () => {
+  resetConfig({ busy: true, cursor: 2 });
+  const fixture = apiFixture({ failAdd: true });
 
-  await addlok.handleEvent(api, { ...leaveEvent(), logMessageType: "message" }, state.loadData, state.saveData, "12345678901");
-  await addlok.handleEvent(api, { ...leaveEvent(), logMessageData: { leftParticipantFbId: "12345678901" } }, state.loadData, state.saveData, "12345678901");
-  state.data.addlok.rooms["55555555555"].enabled = false;
-  await addlok.handleEvent(api, leaveEvent(), state.loadData, state.saveData, "12345678901");
+  await addlock.handleEvent(fixture.api, event("failed-event"), () => ({}), () => {}, botID);
 
-  assert.equal(calls, 0);
-  assert.equal(state.saves, 0);
+  const room = addlock._internals.readConfig().groups[threadID];
+  assert.equal(room.cursor, 2);
+  assert.equal(room.accounts.length, 1);
+  assert.equal(room.lastStatus, "failed");
+  assert.match(room.lastError, /temporary failure/);
+  for (const timer of addlock._internals.roomRetryTimers.values()) clearTimeout(timer);
+  addlock._internals.roomRetryTimers.clear();
+  addlock._internals.roomQueues.delete(threadID);
+});
+
+test("Addlock ignores non-leave events, bot departures and disabled rooms", async () => {
+  resetConfig({ enabled: false });
+  const fixture = apiFixture();
+
+  await addlock.handleEvent(fixture.api, event("message-event", "message"), () => ({}), () => {}, botID);
+  await addlock.handleEvent(fixture.api, event("bot-left", "log:unsubscribe", botID), () => ({}), () => {}, botID);
+  await addlock.handleEvent(fixture.api, event("disabled-room"), () => ({}), () => {}, botID);
+
+  assert.equal(fixture.calls.length, 0);
 });

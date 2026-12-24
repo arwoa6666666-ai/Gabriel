@@ -11,6 +11,8 @@ const DETAILS = [
   ["addlock", "اضافة", "إدارة حسابات الإضافة عند مغادرة عضو"],
   ["devil", "ديفل", "نظام الرسائل والمؤقت دون مغادرة المجموعة"],
   ["admin", "ادارة", "قائمة إدارة Messenger ذات الخيارات الستة"],
+  ["groupinfo", "boxinfo", "عرض معلومات المجموعة — أمر Sifat آمن للقراءة فقط"],
+  ["botinfo", "binfo", "عرض حالة البوت والموارد — أمر Sifat آمن للقراءة فقط"],
 ];
 
 module.exports = async (api, event, args, startTime, loadData, saveData, timers, config, host, sent, botID, builtins, customs, commands, access = {}) => {
