@@ -98,6 +98,7 @@ function getDeveloperIds(source = {}) {
 
 const DEV_IDS = getDeveloperIds(savedConfig);
 const DEFAULT_BOT_NAME = "جبريل";
+const BOT_NICKNAME = "Ꭻ꯭i֮҈bິr︩︪觘 ｢🏴‍☠️｣";
 const config = {
   BOT_NAME: DEFAULT_BOT_NAME,
   DEV_NAME: "جبريل",
@@ -220,6 +221,7 @@ let stopped = false;
 let accountHaltScheduled = false;
 const previousStatus = readJson(STATUS_FILE, {});
 const sessionStability = createSessionStabilityGuard({ baseCooldownMs: 15 * 60 * 1000, maxCooldownMs: 60 * 60 * 1000, initialState: previousStatus.sessionProtection });
+const nicknameGuardAttempts = new Map();
 
 // حفظ الكوكيز المحدّثة حتى تبدأ الجلسة التالية بها بدل القديمة.
 function saveAppState(api) {
@@ -234,6 +236,49 @@ function saveAppState(api) {
   } catch (error) {
     console.error("[جبريل COOKIES]", sanitizeLog(error));
     return false;
+  }
+}
+
+async function enforceBotNicknameGuard(api, event) {
+  try {
+    const liveConfig = readJson(CONFIG_FILE, savedConfig);
+    const session = liveConfig.SESSIONS?.[SESSION_ID] || {};
+    if (session.BOT_NICK_GUARD_ENABLED === false) return;
+
+    const logType = String(event?.logMessageType || event?.type || "");
+    const data = event?.logMessageData || {};
+    const threadID = String(event?.threadID || "");
+    if (!threadID || !currentBotId) return;
+
+    let shouldRestore = false;
+    if (logType === "log:subscribe") {
+      const added = Array.isArray(data.addedParticipants) ? data.addedParticipants : [];
+      shouldRestore = added.some(person =>
+        String(person?.userFbId || person?.id || "") === currentBotId
+      );
+    } else if (logType === "log:user-nickname") {
+      const participantID = String(data.participant_id || data.userID || "");
+      const currentNickname = String(data.nickname || "");
+      shouldRestore = participantID === currentBotId && currentNickname !== BOT_NICKNAME;
+    }
+    if (!shouldRestore) return;
+
+    const now = Date.now();
+    const previous = nicknameGuardAttempts.get(threadID) || 0;
+    if (now - previous < 10000) return;
+    nicknameGuardAttempts.set(threadID, now);
+
+    if (logType === "log:subscribe") {
+      await new Promise(resolve => setTimeout(resolve, 1800));
+    }
+    if (typeof api.changeNickname !== "function") {
+      console.warn("[جبريل NICK GUARD] FCA لا يوفر changeNickname.");
+      return;
+    }
+    await api.changeNickname(BOT_NICKNAME, threadID, currentBotId);
+    console.log("[جبريل NICK GUARD] تم تثبيت كنية البوت في مجموعة:", threadID);
+  } catch (error) {
+    console.error("[جبريل NICK GUARD]", sanitizeLog(error));
   }
 }
 
@@ -366,6 +411,9 @@ fcaLogin({ appState }, {
     if (!event) return;
     // طبقة تهدئة مستقلة: أوقف أحداث الأوامر، كما تمنع واجهة API جميع العمليات غير القرائية أثناء التقييد.
     if (!sessionStability.canRun()) return;
+
+    // حماية كنية حساب البوت فقط؛ لا تلمس كنيات بقية أعضاء المجموعة.
+    await enforceBotNicknameGuard(api, event);
 
     if (commands.addlok && typeof commands.addlok.handleGroupLeave === "function") {
       try {
