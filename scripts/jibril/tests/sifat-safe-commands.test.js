@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { canExecuteCommand, canonicalCommand } = require("../../../JIBRIL/command-access");
+const { canExecuteCommand, canonicalCommand } = require("../JIBRIL/command-access");
 const groupInfo = require("../commands/groupinfo");
 const botInfo = require("../commands/botinfo");
 
