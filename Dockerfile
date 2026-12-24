@@ -14,7 +14,7 @@ RUN apt-get update \
     && node /tmp/sanitize-sifat-source.cjs /opt/sifat-source \
     && node /tmp/patch-sifat-messenger.cjs /opt/sifat-source \
     && cd /opt/sifat-source \
-    && npm pkg set dependencies.nexus-fca=5.4.0 \
+    && npm pkg set "dependencies.nexus-fca=git+https://github.com/Nexus-016/Nexus-fCA.git#581826eaf7f6284f36362649aeee03f349e6fd71" \
     && npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
     && npm ci --omit=dev --no-audit --no-fund --engine-strict=false \
     && node -e "const p=require('./node_modules/nexus-fca/package.json'); if(p.version !== '5.4.0') throw new Error('Unexpected Nexus-FCA version: '+p.version); console.log('Nexus-FCA '+p.version+' installed as Sifat primary FCA')" \
