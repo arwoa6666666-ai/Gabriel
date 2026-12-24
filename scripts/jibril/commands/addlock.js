@@ -146,8 +146,8 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
   const room = roomFor(data, targetTid);
   const command = offset ? String(rest[1] || "").toLowerCase() : action;
   const values = rest.slice(offset + 1);
-  const looksLikeProfileList = command.split(/[\\s,]+/).filter(Boolean)
-    .some(value => ID_RE.test(value) || /^https?:\\/\\//i.test(value));
+  const looksLikeProfileList = command.split(/[\s,]+/).filter(Boolean)
+    .some(value => ID_RE.test(value) || value.toLowerCase().startsWith("http://") || value.toLowerCase().startsWith("https://"));
   if (["on", "تشغيل", "enable"].includes(command)) {
     room.enabled = true; writeConfig(data);
     return reply("✅ ADDLOCK مفعّل لهذه المجموعة.\n" + describeRoom(room, targetTid));
