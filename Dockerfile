@@ -11,7 +11,9 @@ RUN apt-get update \
     && git -C /opt/sifat-source checkout --detach "$SIFAT_COMMIT" \
     && node /tmp/sanitize-sifat-source.cjs /opt/sifat-source \
     && cd /opt/sifat-source \
+    && npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
     && npm ci --omit=dev --no-audit --no-fund --engine-strict=false \
+    && node -e "const p=require('./node_modules/nexus-fca/package.json'); if(p.version !== '4.4.1') throw new Error('Unexpected Nexus-FCA version: '+p.version); console.log('Nexus-FCA '+p.version+' installed as Sifat primary FCA')" \
     && rm -rf /var/lib/apt/lists/*
 
 FROM node:24-bookworm-slim

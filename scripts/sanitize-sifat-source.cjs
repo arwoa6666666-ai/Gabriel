@@ -6,6 +6,25 @@ const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8
 const writeJson = (file, value) => fs.writeFileSync(path.join(root, file), JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
 if (!fs.existsSync(path.join(root, 'Goat.js'))) throw new Error('Sifat source root is invalid.');
 
+// Use Nexus-FCA as the only Messenger transport for the Sifat runtime.
+const upstreamPackage = readJson('package.json');
+upstreamPackage.dependencies = { ...(upstreamPackage.dependencies || {}) };
+delete upstreamPackage.dependencies['ws3-fca'];
+upstreamPackage.dependencies['nexus-fca'] = '4.4.1';
+writeJson('package.json', upstreamPackage);
+
+const loginFile = path.join(root, 'bot', 'login', 'login.js');
+let loginSource = fs.readFileSync(loginFile, 'utf8');
+const legacyFcaImport = /(['"])ws3-fca\\1/g;
+const legacyImportMatches = loginSource.match(legacyFcaImport) || [];
+if (legacyImportMatches.length !== 1) {
+  throw new Error('Expected exactly one ws3-fca import token in Sifat login.js; found ' + legacyImportMatches.length);
+}
+loginSource = loginSource.replace(legacyFcaImport, "'nexus-fca'");
+if (!loginSource.includes("'nexus-fca'")) throw new Error('Nexus-FCA import replacement failed');
+fs.writeFileSync(loginFile, loginSource);
+
+
 const config = readJson('config.json');
 config.facebookAccount = { ...(config.facebookAccount || {}), email: '', password: '', '2FASecret': '', i_user: '', proxy: null, intervalGetNewCookie: null };
 config.adminBot = [];
