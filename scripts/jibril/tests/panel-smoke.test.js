@@ -63,7 +63,7 @@ test("password-free angelic panel and isolated two-session APIs work", async () 
 
     const page = await fetch(baseUrl);
     assert.equal(page.status, 200);
-    const legacyLogin = await fetch(`${baseUrl}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const legacyLogin = await fetch(`${baseUrl}/api/login`, { method: "POST", headers: { "content-type": "application/json", origin: baseUrl }, body: "{}" });
     assert.equal(legacyLogin.status, 404);
     const html = await page.text();
     assert.match(html, /CELESTIAL CONSOLE/);
