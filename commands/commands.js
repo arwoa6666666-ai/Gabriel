@@ -9,7 +9,8 @@ const DETAILS = [
   ["uptime", "ابتايم", "عرض مدة التشغيل والموارد"],
   ["unsend", "delete", "حذف رسالة البوت بالرد عليها"],
   ["addlok", "addlok", "حفظ حسابات وإضافتها إلى القروب بطلب المطور"],
-  ["admin", "ادارة", "إدارة Messenger: المجموعات والخاص وطلبات المراسلة وفحص المعرفات"]
+  ["admin", "ادارة", "إدارة Messenger: المجموعات والخاص وطلبات المراسلة وفحص المعرفات"],
+  ["jaraid", "جرائد", "إرسال نص متكرر بفواصل عشوائية مع سجل وإيقاف"]
 ];
 
 module.exports = async (api, event, args, startTime, loadData, saveData, timers, config, host, sent, botID, builtins, customs, commands, access = {}) => {
