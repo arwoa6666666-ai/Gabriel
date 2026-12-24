@@ -131,3 +131,103 @@ test("current JIBRIL commands are developer-only and expose required hooks", () 
   assert.equal(canExecuteCommand({ cmd: "addlock", isDeveloper: true }), true);
   assert.equal(canExecuteCommand({ cmd: "admin", isDeveloper: false }), false);
 });
+
+test("YouTube song command exposes yt-dlp helpers and parses durations", () => {
+  const song = require("../commands/song");
+  const api = song._internals;
+
+  assert.equal(typeof api.search, "function");
+  assert.equal(typeof api.download, "function");
+  assert.equal(api.parseDuration("1:02:03"), 3723);
+  assert.equal(api.parseDuration("3:42"), 222);
+  assert.equal(api.parseDuration(222), 222);
+  assert.equal(api.parseDuration("invalid"), 0);
+  assert.equal(api.formatDuration(222), "3:42");
+});
+
+test("data store preserves valid Atomic room settings", () => {
+  const data = normalizeData({
+    atomic: {
+      rooms: {
+        "123456": {
+          message: "رسالة جبريل",
+          interval: 60000,
+          enabled: true
+        },
+        invalid: {
+          message: "تجاهل",
+          interval: 60000,
+          enabled: true
+        }
+      }
+    }
+  });
+
+  assert.equal(data.atomic.rooms["123456"].message, "رسالة جبريل");
+  assert.equal(data.atomic.rooms["123456"].interval, 60000);
+  assert.equal(data.atomic.rooms["123456"].enabled, true);
+  assert.equal(data.atomic.rooms.invalid, undefined);
+});
+
+test("Devil timer parser treats every minute value as a random window starting at 12 seconds", () => {
+  const devil = require("../commands/devil");
+  const parse = devil._internals.parseTimer;
+
+  assert.deepEqual(parse(["18s"]), { mode: "fixed", min: 18000, max: 18000 });
+  assert.deepEqual(parse(["17c"]), { mode: "window", min: 12000, max: 1020000 });
+  assert.deepEqual(parse(["2c"]), { mode: "window", min: 12000, max: 120000 });
+  assert.deepEqual(parse(["fixed", "17c"]), { mode: "window", min: 12000, max: 1020000 });
+  assert.deepEqual(parse(["47s-67s"]), { mode: "range", min: 47000, max: 67000 });
+  assert.deepEqual(parse(["67c-88c"]), { mode: "range", min: 4020000, max: 5280000 });
+  assert.deepEqual(parse(["1c"]), { mode: "window", min: 12000, max: 60000 });
+  assert.deepEqual(parse(["عشوائي", "1c"]), { mode: "window", min: 12000, max: 60000 });
+  for (let i = 0; i < 30; i++) {
+    const delay = devil._internals.nextDelay(parse(["2c"]));
+    assert.ok(delay >= 12000 && delay <= 120000, `unexpected 2c delay: ${delay}`);
+    assert.equal(delay % 1000, 0);
+  }
+  for (let i = 0; i < 30; i++) {
+    const delay = devil._internals.nextDelay(parse(["1c"]));
+    assert.ok(delay >= 12000 && delay <= 60000, `unexpected 1c delay: ${delay}`);
+    assert.equal(delay % 1000, 0);
+  }
+});
+
+test("Devil migrates previously saved fixed minute timers to random windows", async () => {
+  const devil = require("../commands/devil");
+  let saved = { devil: { message: "hello", timer: { mode: "fixed", min: 60000, max: 60000 } } };
+  const ctx = { loadData: async () => saved, saveData: async value => { saved = value; } };
+  const cfg = await devil._internals.getCfg(ctx);
+  assert.deepEqual(cfg.timer, { mode: "window", min: 12000, max: 60000 });
+  saved.devil.timer = { mode: "fixed", min: 17 * 60000, max: 17 * 60000 };
+  const migrated = await devil._internals.getCfg(ctx);
+  assert.deepEqual(migrated.timer, { mode: "window", min: 12000, max: 17 * 60000 });
+});
+
+test("Devil auto timer rotates only when the developer has not set a manual timer", async () => {
+  const devil = require("../commands/devil");
+  let saved = {
+    devil: {
+      timerManual: false,
+      timer: { mode: "window", min: 12000, max: 60000 },
+      nextAutoRotationAt: 1
+    }
+  };
+  const ctx = {
+    loadData: async () => saved,
+    saveData: async value => { saved = value; }
+  };
+
+  assert.equal(await devil._internals.rotateAutoTimer(ctx), true);
+  assert.ok(saved.devil.nextAutoRotationAt > Date.now());
+  assert.equal(saved.devil.timerManual, false);
+  assert.equal(saved.devil.timer.mode, "window");
+  assert.ok(saved.devil.timer.min >= 12000);
+  assert.ok(saved.devil.timer.max > saved.devil.timer.min);
+
+  saved.devil.timerManual = true;
+  saved.devil.nextAutoRotationAt = 1;
+  const before = structuredClone(saved.devil.timer);
+  assert.equal(await devil._internals.rotateAutoTimer(ctx), false);
+  assert.deepEqual(saved.devil.timer, before);
+});
