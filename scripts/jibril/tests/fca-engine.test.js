@@ -15,21 +15,21 @@ const {
   loginWithFcaEngine
 } = require("../../../JIBRIL/fca-engine");
 
-test("Nexus-FCA is the default primary engine", () => {
-  assert.equal(DEFAULT_ENGINE, "nexus-fca");
-  assert.equal(resolveFcaEngine({}), "nexus-fca");
+test("FCA-NX is the default primary engine", () => {
+  assert.equal(DEFAULT_ENGINE, "fca-nx");
+  assert.equal(resolveFcaEngine({}), "fca-nx");
 });
 
-test("per-session engine map can retain FCA-NX as a fallback", () => {
+test("per-session engine map can select Nexus-FCA as a fallback", () => {
   const env = {
     JIBRIL_SESSION_ID: "2",
-    JIBRIL_FCA_ENGINE_MAP: JSON.stringify({ "1": "nexus-fca", "2": "fca-nx" })
+    JIBRIL_FCA_ENGINE_MAP: JSON.stringify({ "1": "fca-nx", "2": "nexus-fca" })
   };
-  assert.equal(resolveFcaEngine(env), "fca-nx");
+  assert.equal(resolveFcaEngine(env), "nexus-fca");
   assert.equal(resolveFcaEngine({
     JIBRIL_SESSION_ID: "1",
     JIBRIL_FCA_ENGINE_MAP: env.JIBRIL_FCA_ENGINE_MAP
-  }), "nexus-fca");
+  }), "fca-nx");
 });
 
 test("per-process engine override is honored when session map has no entry", () => {
