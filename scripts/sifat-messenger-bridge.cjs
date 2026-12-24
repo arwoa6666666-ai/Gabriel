@@ -34,7 +34,7 @@ function call(api, name, args, timeout = 25000) {
     let done = false;
     const finish = (err, value) => { if (done) return; done = true; clearTimeout(timer); err ? reject(err instanceof Error ? err : new Error(String(err?.message || err))) : resolve(value); };
     const timer = setTimeout(() => finish(new Error(name + ' timed out')), timeout); timer.unref?.();
-    try { const result = api[name](...args, (err, value) => finish(err, value)); if (result?.then) result.then(v => finish(null, v), e => finish(e)); else if (result !== undefined || api[name].length <= args.length) finish(null, result); }
+    try { const useCallback = name !== 'handleMessageRequest'; const result = useCallback ? api[name](...args, (err, value) => finish(err, value)) : api[name](...args); if (result?.then) result.then(v => finish(null, v), e => finish(e)); else if (result !== undefined || !useCallback) finish(null, result); }
     catch (e) { finish(e); }
   });
 }
