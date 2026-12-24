@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const addlok = require("../commands/addlok");
+const addlok = require("../commands/addlock");
 
 function fixture({ busy = false, cursor = 0 } = {}) {
   const data = {
