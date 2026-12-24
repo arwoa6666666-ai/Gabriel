@@ -638,6 +638,7 @@ module.exports._internals = {
   randomFooter,
   randomAutoTimer,
   rotateAutoTimer,
+  getCfg,
   rooms
 };
 module.exports._parseInterval = token => {
