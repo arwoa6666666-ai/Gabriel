@@ -106,6 +106,7 @@ test("Addlock ignores a stale legacy busy flag and keeps the account after API f
   assert.match(room.lastError, /temporary failure/);
   for (const timer of addlock._internals.roomRetryTimers.values()) clearTimeout(timer);
   addlock._internals.roomRetryTimers.clear();
+  addlock._internals.roomQueues.delete(threadID);
 });
 
 test("Addlock ignores non-leave events, bot departures and disabled rooms", async () => {
