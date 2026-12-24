@@ -16,8 +16,15 @@ const { isHexColor, colors } = require("./func/colors.js");
 const Prism = require("./func/prism.js");
 
 const { config } = global.GoatBot;
-const { gmailAccount } = config.credentials;
-const { clientId, clientSecret, refreshToken, apiKey: googleApiKey } = gmailAccount;
+// Gmail/Google credentials are optional. A missing credentials section must
+// never prevent the Messenger runtime from loading.
+const { gmailAccount = {} } = config.credentials || {};
+const {
+	clientId,
+	clientSecret,
+	refreshToken,
+	apiKey: googleApiKey
+} = gmailAccount || {};
 if (!clientId) {
 	log.warn("CREDENTIALS", `clientId is empty in file ${path.normalize(global.client.dirConfig)}`);
 }
