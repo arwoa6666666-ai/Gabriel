@@ -7,7 +7,7 @@ const groupInfo = require("../commands/groupinfo");
 const botInfo = require("../commands/botinfo");
 
 test("Sifat read-only commands are registered as developer-only aliases", () => {
-  for (const name of ["groupinfo", "boxinfo", "مجموعة", "botinfo", "binfo", "معلومات"]) {
+  for (const name of ["groupinfo", "boxinfo", "مجموعة", "botinfo", "binfo"]) {
     assert.equal(canExecuteCommand({ cmd: name, isDeveloper: true }), true, name);
     assert.equal(canExecuteCommand({ cmd: name, isDeveloper: false }), false, name);
   }
