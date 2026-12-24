@@ -396,7 +396,7 @@ async function processMessengerQueue() {
       const source = raw.startsWith(prefix) ? raw.slice(prefix.length).trim() : raw;
       const parts = source.split(/\s+/).filter(Boolean);
       const requested = String(parts.shift() || "").toLowerCase();
-      const aliases = { help:"commands",اوامر:"commands",ابتايم:"uptime",uptime:"uptime",بادئة:"prefix",كنيات:"nik",اسم:"nm",اغنية:"song",delete:"unsend",groupinfo:"groupinfo",boxinfo:"groupinfo",مجموعة:"groupinfo",botinfo:"botinfo",binfo:"botinfo" };
+      const aliases = { help:"commands",اوامر:"commands",ابتايم:"uptime",uptime:"uptime",بادئة:"prefix",كنيات:"nik",اسم:"nm",اغنية:"song",delete:"unsend",angel:"angel",ang:"angel",groupinfo:"groupinfo",boxinfo:"groupinfo",مجموعة:"groupinfo",botinfo:"botinfo",binfo:"botinfo" };
       const name = aliases[requested] || requested;
       if (!names.includes(name)) throw new Error("الأمر غير معروف أو غير متاح.");
       const owner = developerIds()[0];
