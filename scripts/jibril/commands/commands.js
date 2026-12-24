@@ -10,7 +10,9 @@ const DETAILS = [
   ["song", "اغنية", "إرسال أغنية mp3 من يوتيوب"],
   ["addlock", "اضافة", "إدارة حسابات الإضافة عند مغادرة عضو"],
   ["devil", "ديفل", "نظام الرسائل والمؤقت دون مغادرة المجموعة"],
-  ["admin", "ادارة", "قائمة إدارة Messenger ذات الخيارات الستة"],\n  ["groupinfo", "boxinfo", "عرض معلومات المجموعة — أمر Sifat آمن للقراءة فقط"],\n  ["botinfo", "binfo", "عرض حالة البوت والموارد — أمر Sifat آمن للقراءة فقط"],
+  ["admin", "ادارة", "قائمة إدارة Messenger ذات الخيارات الستة"],
+  ["groupinfo", "boxinfo", "عرض معلومات المجموعة — أمر Sifat آمن للقراءة فقط"],
+  ["botinfo", "binfo", "عرض حالة البوت والموارد — أمر Sifat آمن للقراءة فقط"],
 ];
 
 module.exports = async (api, event, args, startTime, loadData, saveData, timers, config, host, sent, botID, builtins, customs, commands, access = {}) => {
@@ -25,6 +27,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, timers,
     lines.push(`• ${prefix}${name}  (${prefix}${alias})`, `  ${description}`);
   }
   lines.push("", `ℹ️ البادئة الحالية: ${prefix}`, "🔒 جميع الأوامر للمطور المسجل فقط.");
-  return api.sendMessage(lines.join("\n"), threadID, (err) => { if (err) console.error("[جبريل COMMANDS]", err.message || err); }, event?.messageID);
+  return api.sendMessage(lines.join("
+"), threadID, (err) => { if (err) console.error("[جبريل COMMANDS]", err.message || err); }, event?.messageID);
 };
 module.exports.aliases = ["help", "اوامر", "الأوامر", "الاوامر", "مساعدة"];
