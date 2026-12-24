@@ -226,7 +226,7 @@ function buildPanelStatus(online = true) {
     { id: "credential-scrub", name: "تنظيف بيانات الدخول ومفاتيح المطور الأصلي أثناء البناء", enabled: true },
     { id: "developer-allowlist", name: "تعيين معرّفات المطورين في قائمة adminBot الأصلية", enabled: SESSION_IDS.every(id => getSessionConfig(id).developerIds.length > 0) },
     { id: "native-command-control", name: "عرض أوامر Sifat الأصلية وإدارة تعطيلها من اللوحة", enabled: true },
-    { id: "messenger-panel-bridge", name: "ربط قائمة المحادثات والإرسال من داخل اللوحة", enabled: false },
+    { id: "messenger-panel-bridge", name: "ربط قائمة المحادثات والإرسال من داخل اللوحة", enabled: SESSION_IDS.some(id => getStatus(id).running && readJson(path.join(DATA_DIR, `messenger-state-${id}.json`), {}).connected === true) },
     { id: "runtime-version", name: "لوحة Node.js 24 وتشغيل Sifat بمعزل عبر Node.js 20", enabled: Number(process.versions.node.split(".")[0]) >= 24 }
   ];
   return {
@@ -751,7 +751,7 @@ async function handle(req, res) {
     queue.push({ id: crypto.randomUUID(), action: "command", threadID, command: commandText, createdAt: Date.now() });
     writeJsonAtomic(queueFile, queue.slice(-30)); return sendJson(res, 202, { ok: true, queued: true });
   }
-  const messengerMatch = pathname.match(/^\/api\/messenger\/([12])\/(threads|groups|private|requests|history|send|scan)$/);
+  const messengerMatch = pathname.match(/^\/api\/messenger\/([12])\/(threads|groups|private|requests|history|send|scan|request)$/);
   if (messengerMatch) {
     const id = messengerMatch[1], action = messengerMatch[2];
     const stateFile = path.join(DATA_DIR, `messenger-state-${id}.json`), queueFile = path.join(DATA_DIR, `messenger-queue-${id}.json`);
@@ -783,13 +783,14 @@ async function handle(req, res) {
       if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
       return sendJson(res, 200, { messages: state.history?.[threadID] || [], connected: state.connected });
     }
-    if (req.method === "POST" && ["history", "send", "scan"].includes(action)) {
+    if (req.method === "POST" && ["history", "send", "scan", "request"].includes(action)) {
       const body = await readBody(req);
       const threadID = String(body.threadID || "");
       if (!/^\d{5,30}$/.test(threadID)) return sendJson(res, 400, { error: "معرّف المحادثة غير صالح." });
       if (action === "send" && (!String(body.text || "").trim() || String(body.text).length > 5000)) return sendJson(res, 400, { error: "اكتب رسالة من 1 إلى 5000 حرف." });
+      if (action === "request" && typeof body.accept !== "boolean") return sendJson(res, 400, { error: "إجراء طلب المراسلة غير صالح." });
       const queue = readJson(queueFile, []);
-      queue.push({ id: crypto.randomUUID(), action, threadID, text: action === "send" ? String(body.text).trim() : "", createdAt: Date.now() });
+      queue.push({ id: crypto.randomUUID(), action, threadID, text: action === "send" ? String(body.text).trim() : "", accept: action === "request" ? body.accept : undefined, createdAt: Date.now() });
       writeJsonAtomic(queueFile, queue.slice(-30));
       return sendJson(res, 202, { ok: true, queued: true });
     }
