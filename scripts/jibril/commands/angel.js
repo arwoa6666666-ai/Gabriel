@@ -52,11 +52,22 @@ function apiCall(api, method, args, timeoutMs = 15000) {
   });
 }
 function send(api, text, tid, replyTo) {
-  const args = [String(text), String(tid)];
-  if (replyTo) args.push(undefined, replyTo);
-  return apiCall(api, "sendMessage", args).catch(error => {
-    console.warn("[ANGEL] تعذر إرسال الرسالة:", String(error?.message || error).slice(0, 140));
-    return null;
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) {
+        console.warn("[ANGEL] تعذر إرسال الرسالة:", String(error?.message || error).slice(0, 140));
+        resolve(null);
+      } else resolve(value || null);
+    };
+    const timer = setTimeout(() => finish(new Error("انتهت مهلة إرسال الرسالة")), 15000);
+    try {
+      const result = api.sendMessage(String(text), String(tid), finish, replyTo);
+      if (result && typeof result.then === "function") result.then(value => finish(null, value), finish);
+    } catch (error) { finish(error); }
   });
 }
 function clearRoomTimer(tid) {
