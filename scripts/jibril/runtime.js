@@ -264,7 +264,7 @@ async function start(api) {
   saveCookies();
   startBotNicknameGuard(api, botID);
   startMessengerBridge(api);
-  setInterval(beat, 10000).unref();
+  setInterval(beat, 60_000).unref();
   setInterval(saveCookies, 10 * 60 * 1000).unref();
   for (const name of ["nik", "nm", "devil"]) {
     try {
@@ -346,9 +346,13 @@ async function refreshMessengerLists() {
     messengerRefreshFailures = Math.min(8, messengerRefreshFailures + 1);
     const backoffMs = Math.min(30 * 60 * 1000, 60 * 1000 * (2 ** (messengerRefreshFailures - 1)));
     messengerRefreshRetryAt = Date.now() + backoffMs;
-    console.warn(`[MESSENGER PANEL] مزامنة القوائم فشلت؛ إعادة المحاولة بعد ${Math.round(backoffMs / 60000)} دقيقة.`);
-    messengerWrite({ ...previous, connected: false, error: String(error?.message || error).slice(0,180), updatedAt: new Date().toISOString() });
-    console.warn("[MESSENGER PANEL] تعذر تحديث المحادثات:", error.message);
+    const detail = String(error?.message || error?.errorDescription || error?.errorSummary || "سبب غير محدد").slice(0, 180);
+    console.warn(`[MESSENGER PANEL] مزامنة القوائم فشلت؛ إعادة المحاولة بعد ${Math.round(backoffMs / 60000)} دقيقة. السبب: ${detail}`);
+    try {
+      messengerWrite({ ...previous, connected: false, error: detail, updatedAt: new Date().toISOString() });
+    } catch (writeError) {
+      console.error("[MESSENGER PANEL] تعذر حفظ حالة المزامنة:", String(writeError?.message || writeError).slice(0, 160));
+    }
   }
 }
 async function processMessengerQueue() {
@@ -418,8 +422,9 @@ async function processMessengerQueue() {
   } catch (error) {
     const current = (() => { try { return JSON.parse(fs.readFileSync(messengerStateFile, "utf8")); } catch { return {}; } })();
     current.lastAction = { ok: false, action: String(job?.action || "unknown"), jobId: String(job?.id || ""), threadID: String(job?.threadID || ""), error: String(error?.message || error).slice(0,180), at: new Date().toISOString() };
-    messengerWrite(current);
-    console.warn("[MESSENGER PANEL] تعذر تنفيذ الطلب:", error.message);
+    try { messengerWrite(current); }
+    catch (writeError) { console.error("[MESSENGER PANEL] تعذر حفظ نتيجة الطلب:", String(writeError?.message || writeError).slice(0, 160)); }
+    console.warn("[MESSENGER PANEL] تعذر تنفيذ الطلب:", String(error?.message || error?.errorDescription || error).slice(0, 180));
   } finally { messengerBusy = false; }
 }
 function startMessengerBridge(api) {
