@@ -18,7 +18,7 @@ function cleanupOrphanedAtomicTemps() {
   let removed = 0;
   try {
     for (const name of fs.readdirSync(DATA_DIR)) {
-      if (!/\\.\\d+\\.[a-f0-9]{8}\\.tmp$/.test(name)) continue;
+      if (!/\.\d+\.[a-f0-9]{8}\.tmp$/.test(name)) continue;
       const target = path.join(DATA_DIR, name);
       try {
         const stat = fs.lstatSync(target);
