@@ -17,7 +17,7 @@
   }
   async function setManaged(id,enabled){
     const result=await request("/api/messenger/"+session()+"/managed",{method:"POST",body:JSON.stringify({threadID:id,enabled})});
-    if(result.enabled)managed.add(id);else managed.delete(id); if(selected===id){$("#messengerCommand").disabled=!result.enabled;$("#messengerCommandForm button").disabled=!result.enabled;} renderItems(lastItems); renderScanResult(lastScan); toast(result.enabled?"تم تفعيل أوامر جبريل لهذا الهدف.":"تم تعطيل أوامر جبريل لهذا الهدف.");
+    if(result.enabled)managed.add(id);else managed.delete(id); if(selected===id){$("#messengerCommand").disabled=!result.enabled;$("#messengerCommandForm button").disabled=!result.enabled;} renderItems(lastItems); renderScanResult(lastScan); toast(result.enabled?"تم تفعيل أوامر Sifat Goat Bot لهذه المحادثة.":"تم تعطيل أوامر Sifat Goat Bot لهذه المحادثة.");
   }
   let lastItems=[],lastScan=null;
   function renderItems(items){
