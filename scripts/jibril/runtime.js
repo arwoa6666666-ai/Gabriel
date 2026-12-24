@@ -70,7 +70,7 @@ function commandConfig() {
   return { BOT_NAME: "جبريل", DEV_NAME: "جبريل", DEV_IDS: ids, DEV_ID: ids[0] || "" };
 }
 
-const names = ["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlock", "devil", "admin"];
+const names = ["commands", "prefix", "nik", "nm", "info", "unsend", "song", "addlock", "devil", "admin", "groupinfo", "botinfo"];
 const handlers = Object.fromEntries(names.map(name => [name, require(`./commands/${name}`)]));
 
 function rememberMessage(messageID) {
@@ -234,7 +234,7 @@ async function start(api) {
   if (started) return;
   started = true;
   const botID = String(api.getCurrentUserID());
-  installOperationGuard(api, { minGapMs: 1, maxBackoffMs: 15 * 60 * 1000 });
+  installOperationGuard(api, { minGapMs: 1000, baseBackoffMs: 60 * 1000, maxBackoffMs: 15 * 60 * 1000 });
   const currentData = await loadData();
   if (global.GoatBot?.config && currentData.prefix) global.GoatBot.config.prefix = currentData.prefix;
 
@@ -381,7 +381,7 @@ async function processMessengerQueue() {
       const source = raw.startsWith(prefix) ? raw.slice(prefix.length).trim() : raw;
       const parts = source.split(/\s+/).filter(Boolean);
       const requested = String(parts.shift() || "").toLowerCase();
-      const aliases = { help:"commands",اوامر:"commands",ابتايم:"uptime",uptime:"uptime",بادئة:"prefix",كنيات:"nik",اسم:"nm",اغنية:"song",delete:"unsend" };
+      const aliases = { help:"commands",اوامر:"commands",ابتايم:"uptime",uptime:"uptime",بادئة:"prefix",كنيات:"nik",اسم:"nm",اغنية:"song",delete:"unsend",groupinfo:"groupinfo",boxinfo:"groupinfo",مجموعة:"groupinfo",botinfo:"botinfo",binfo:"botinfo",معلومات:"botinfo" };
       const name = aliases[requested] || requested;
       if (!names.includes(name)) throw new Error("الأمر غير معروف أو غير متاح.");
       const owner = developerIds()[0];
