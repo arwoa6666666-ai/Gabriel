@@ -15,7 +15,7 @@ writeJson('package.json', upstreamPackage);
 
 const loginFile = path.join(root, 'bot', 'login', 'login.js');
 let loginSource = fs.readFileSync(loginFile, 'utf8');
-const legacyFcaImport = /(['"])ws3-fca\\1/g;
+const legacyFcaImport = /ws3-fca/g;
 const legacyImportMatches = loginSource.match(legacyFcaImport) || [];
 if (legacyImportMatches.length !== 1) {
   throw new Error('Expected exactly one ws3-fca import token in Sifat login.js; found ' + legacyImportMatches.length);
