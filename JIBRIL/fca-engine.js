@@ -4,7 +4,7 @@ const { createFcaNxCompat } = require("./fca-nx-compat");
 
 const DEFAULT_ENGINE = "fca-nx";
 const MOSTAKIM_ENGINE = "@mostakim-fca/v2";
-const ENGINE_PACKAGES = new Set(["fca-nx", DEFAULT_ENGINE, MOSTAKIM_ENGINE]);
+const ENGINE_PACKAGES = new Set(["fca-nx", "nexus-fca", DEFAULT_ENGINE, MOSTAKIM_ENGINE]);
 const ENGINE_ALIASES = new Map([
   ["fca-nx", "fca-nx"],
   ["fcanx", "fca-nx"],
