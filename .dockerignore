@@ -24,3 +24,9 @@ panindigan-session*/
 
 jibril-data/
 config.json
+
+# Development-only material excluded from the production image
+.github/
+**/tests/
+*.md
+main.sh
