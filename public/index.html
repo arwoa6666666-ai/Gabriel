@@ -125,10 +125,34 @@
 
 
       <section id="messengerView" class="view-section hidden">
-        <div class="page-heading"><div class="eyebrow">SIFAT GOAT BOT / MESSENGER</div><h1>مركز <em>Messenger</em></h1><p>تشغيل الحسابات وإدارة أوامر Sifat من لوحة التحكم.</p></div>
-        <article class="glass-card messenger-admin-card">
-          <div class="card-heading"><div class="heading-emblem">✧</div><div><h3>تشغيل Sifat داخل Messenger</h3><p>يعمل البوت وأوامره الأصلية من حساب Messenger الذي ترفعه في صفحة الجلسات.</p></div></div>
-          <p>تصفح المحادثات وطلبات المراسلة وإرسال الرسائل من داخل هذه اللوحة غير موصول في هذا الدمج. استخدم تطبيق Messenger نفسه للمحادثات، واستخدم صفحة مكتبة الأوامر لإدارة أوامر Sifat.</p>
+        <div class="page-heading"><div class="eyebrow">SIFAT GOAT BOT / LIVE MESSENGER</div><h1>مركز <em>Messenger</em></h1><p>تصفح المحادثات، راجع الطلبات، أرسل الرسائل وشغّل أوامر Sifat داخل المحادثة المحددة.</p></div>
+        <div class="messenger-toolbar">
+          <div class="messenger-session"><label for="messengerSession">الحساب</label><select id="messengerSession"><option value="1">الجلسة الأولى</option><option value="2">الجلسة الثانية</option></select></div>
+          <span id="messengerConnection" class="soft-tag messenger-offline">غير متصل</span>
+          <button id="messengerRefresh" class="soft-button" type="button">⟳ تحديث المحادثات</button>
+          <div class="messenger-tabs" role="tablist" aria-label="أقسام Messenger">
+            <button type="button" class="active" data-messenger-folder="threads">الكل</button>
+            <button type="button" data-messenger-folder="groups">القروبات</button>
+            <button type="button" data-messenger-folder="private">الخاصة</button>
+            <button type="button" data-messenger-folder="requests">الطلبات</button>
+          </div>
+        </div>
+        <div class="messenger-layout">
+          <article class="glass-card messenger-list-card">
+            <div class="messenger-list-head"><b id="messengerListTitle">كل المحادثات</b><span id="messengerCount" class="soft-tag">0</span></div>
+            <div id="messengerList" class="messenger-list"><div class="empty-state">ارفع AppState وشغّل الجلسة لعرض المحادثات.</div></div>
+          </article>
+          <article class="glass-card messenger-chat-card">
+            <div id="messengerChatHead" class="messenger-chat-head"><div class="messenger-chat-avatar">✧</div><div><b>اختر محادثة</b><small>ستظهر الرسائل هنا</small></div></div>
+            <div id="messengerMessages" class="messenger-messages"><div class="empty-state">اختر محادثة من القائمة لعرض سجلها.</div></div>
+            <form id="messengerSendForm" class="messenger-compose"><input id="messengerMessage" type="text" maxlength="5000" placeholder="اكتب رسالة..." autocomplete="off" disabled><button type="submit" disabled>إرسال</button></form>
+            <form id="messengerCommandForm" class="messenger-compose"><input id="messengerCommand" type="text" maxlength="1200" placeholder="أمر Sifat لهذه المحادثة..." autocomplete="off" disabled><button type="submit" disabled>تنفيذ أمر</button></form>
+          </article>
+        </div>
+        <article class="glass-card messenger-scan-card">
+          <div class="card-heading"><div class="heading-emblem">⌕</div><div><h3>فحص محادثة بواسطة ID</h3><p>افحص محادثة غير ظاهرة في القائمة، ثم فعّل أو عطّل أوامر البوت لها.</p></div></div>
+          <form id="messengerScanForm" class="messenger-compose"><input id="messengerScanId" inputmode="numeric" maxlength="30" placeholder="Thread ID" autocomplete="off"><button type="submit">فحص ID</button></form>
+          <div id="messengerScanResult" class="field-hint">لم يتم فحص ID بعد.</div>
         </article>
       </section>
 
@@ -162,6 +186,7 @@
   <div id="modalBackdrop" class="modal-backdrop hidden"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><div><div class="eyebrow" id="modalEyebrow">SESSION SETTINGS</div><h2 id="modalTitle">إعدادات الجلسة</h2></div><button class="modal-close" id="modalClose" aria-label="إغلاق">×</button></div><div id="modalContent"></div></div></div>
   <div id="toastArea" class="toast-area" aria-live="polite"></div>
   <script src="/app.js" defer></script>
+  <script src="/messenger.js?v=bridge-01" defer></script>
   
 </body>
 </html>
