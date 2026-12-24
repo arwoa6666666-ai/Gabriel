@@ -2,7 +2,7 @@
 
 const { createFcaNxCompat } = require("./fca-nx-compat");
 
-const DEFAULT_ENGINE = "nexus-fca";
+const DEFAULT_ENGINE = "fca-nx";
 const MOSTAKIM_ENGINE = "@mostakim-fca/v2";
 const ENGINE_PACKAGES = new Set(["fca-nx", DEFAULT_ENGINE, MOSTAKIM_ENGINE]);
 const ENGINE_ALIASES = new Map([
@@ -249,7 +249,7 @@ async function loginWithFcaEngine(engineName, appState, options = {}, env = proc
     throw new Error(
       "Mostakim FCA is not enabled: its published startup flow automatically runs npm install @mostakim-fca/v2@latest. " +
       "Set JIBRIL_ALLOW_MOSTAKIM_AUTO_UPDATE=1 only if you explicitly accept that package-managed update behavior. " +
-      "Nexus-FCA is JIBRIL's primary engine; FCA-NX remains available as a fallback."
+      "FCA-NX is JIBRIL's primary engine; Nexus-FCA remains available as a fallback."
     );
   }
 
