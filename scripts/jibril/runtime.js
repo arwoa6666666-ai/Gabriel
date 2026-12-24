@@ -43,9 +43,14 @@ async function waitBeforeCommandReply(api, threadID) {
 const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")) || {}; } catch { return {}; } };
 function writeJson(file, value) {
   const temporary = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(value, null, 2), { mode: 0o600 });
-  fs.renameSync(temporary, file);
-  try { fs.chmodSync(file, 0o600); } catch {}
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(value, null, 2), { mode: 0o600 });
+    fs.renameSync(temporary, file);
+    try { fs.chmodSync(file, 0o600); } catch {}
+  } catch (error) {
+    try { fs.rmSync(temporary, { force: true }); } catch {}
+    throw error;
+  }
 }
 const loadData = () => normalizeData(readJson(DATA_FILE));
 const saveData = data => writeJson(DATA_FILE, normalizeData(data));
@@ -238,10 +243,16 @@ async function start(api) {
   const currentData = await loadData();
   if (global.GoatBot?.config && currentData.prefix) global.GoatBot.config.prefix = currentData.prefix;
 
-  const beat = () => writeJson(STATUS_FILE, {
-    online: true, botId: botID, sessionId: SESSION_ID, startedAt: new Date(startedAt).toISOString(),
-    updatedAt: new Date().toISOString(), runtime: { node: process.version, platform: process.platform, arch: process.arch }
-  });
+  const beat = () => {
+    try {
+      writeJson(STATUS_FILE, {
+        online: true, botId: botID, sessionId: SESSION_ID, startedAt: new Date(startedAt).toISOString(),
+        updatedAt: new Date().toISOString(), runtime: { node: process.version, platform: process.platform, arch: process.arch }
+      });
+    } catch (error) {
+      console.error("[جبريل STATUS] تعذر حفظ ملف الحالة؛ تستمر الجلسة دون حذف بياناتها:", String(error?.message || error).slice(0, 160));
+    }
+  };
   const saveCookies = () => {
     try {
       const fresh = api.getAppState();
