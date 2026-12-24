@@ -209,6 +209,7 @@ module.exports = async function (
 
 module.exports.handleMessage = handleMessage;
 module.exports.restoreAll = restoreAll;
+module.exports.resumeAll = context => restoreAll(context?.api);
 module.exports.stopAll = () => {
   for (const tid of Object.keys(intervals)) clearRoomTimer(tid);
   for (const tid of Object.keys(states)) delete states[tid];
