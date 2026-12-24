@@ -26,7 +26,7 @@ const dispatcherPatch = [
 "  const body = text.startsWith(prefix) ? text : prefix + text;",
 "  const thread = global.__SIFAT_MESSENGER_BRIDGE__?.getThread(id);",
 "  const dispatch = require('../handler/handlerAction.js')(_0x4d5048,_0xedf862,_0x5c414a,_0x1f9059,_0x366d79,_0x84ef91,_0x3b31e7,_0x59866b,_0x2a1319);",
-"  return dispatch({ type: 'message', threadID: id, senderID: developer, body, messageID: 'panel-' + Date.now() + '-' + Math.random().toString(36).slice(2), mentions: {}, attachments: [], ...(thread?.isGroup ? { isGroup: true, participantIDs: thread.participantIDs || [] } : {}) });",
+"  return dispatch({ type: 'message', threadID: id, senderID: developer, body, mentions: {}, attachments: [], ...(thread?.isGroup ? { isGroup: true, participantIDs: thread.participantIDs || [] } : {}) });",
 "};\n"
 ].join('\n');
 const listenPatch = dispatcherPatch + listenMarker + "require('../../messenger-bridge.cjs')(_0x4d5048);";
