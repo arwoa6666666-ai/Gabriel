@@ -22,7 +22,7 @@ test("JIBRIL info formats memory and includes all runtime sections in fallback m
 });
 
 test("JIBRIL info image renderer produces a PNG when canvas is installed", t => {
-  try { require.resolve("canvas"); } catch { t.skip("canvas native module is unavailable in this test environment"); return; }
+  try { require("canvas"); } catch { t.skip("canvas native module is unavailable in this test environment"); return; }
   const png = info._internals.drawInfoCard({
     rss: 12 * 1024 * 1024, heapUsed: 4 * 1024 * 1024, heapTotal: 8 * 1024 * 1024,
     cpu: [0.1, 0.2, 0.3], cores: 4
