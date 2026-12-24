@@ -11,7 +11,9 @@ const COMMAND_ALIASES = new Map([
   ["uptime", "uptime"], ["ابتايم", "uptime"], ["تشغيل", "uptime"],
   ["unsend", "unsend"], ["delete", "unsend"],
   ["addlok", "addlok"],
-  ["admin", "admin"], ["ادارة", "admin"], ["إدارة", "admin"],\n  ["groupinfo", "groupinfo"], ["boxinfo", "groupinfo"], ["مجموعة", "groupinfo"],\n  ["botinfo", "botinfo"], ["binfo", "botinfo"], ["معلومات", "botinfo"]
+  ["admin", "admin"], ["ادارة", "admin"], ["إدارة", "admin"],
+  ["groupinfo", "groupinfo"], ["boxinfo", "groupinfo"], ["مجموعة", "groupinfo"],
+  ["botinfo", "botinfo"], ["binfo", "botinfo"], ["معلومات", "botinfo"]
 ]);
 
 function canonicalCommand(value) {
