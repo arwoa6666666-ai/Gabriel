@@ -10,7 +10,7 @@ const DETAILS = [
   ["song", "اغنية", "إرسال أغنية mp3 من يوتيوب"],
   ["addlock", "اضافة", "إدارة حسابات الإضافة عند مغادرة عضو"],
   ["devil", "ديفل", "نظام الرسائل والمؤقت دون مغادرة المجموعة"],
-  ["admin", "ادارة", "قائمة إدارة Messenger ذات الخيارات الستة"],
+  ["admin", "ادارة", "قائمة إدارة Messenger ذات الخيارات الستة"],\n  ["groupinfo", "boxinfo", "عرض معلومات المجموعة — أمر Sifat آمن للقراءة فقط"],\n  ["botinfo", "binfo", "عرض حالة البوت والموارد — أمر Sifat آمن للقراءة فقط"],
 ];
 
 module.exports = async (api, event, args, startTime, loadData, saveData, timers, config, host, sent, botID, builtins, customs, commands, access = {}) => {
