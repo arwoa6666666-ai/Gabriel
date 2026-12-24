@@ -10,6 +10,19 @@ const { spawn } = require("node:child_process");
 const ROOT = __dirname;
 const DATA_DIR = path.resolve(process.env.JIBRIL_DATA_DIR || path.join(ROOT, "jibril-data"));
 fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+
+// Remove only abandoned atomic-write temp files created by writeJsonAtomic.
+// These are never session/AppState/account files and are safe to discard.
+try {
+  let removed = 0;
+  for (const entry of fs.readdirSync(DATA_DIR, { withFileTypes: true })) {
+    if (!entry.isFile() || !/^[A-Za-z0-9._-]+\\.json\\.\\d+\\.[a-f0-9]{8}\\.tmp$/.test(entry.name)) continue;
+    try { fs.rmSync(path.join(DATA_DIR, entry.name), { force: true }); removed++; } catch {}
+  }
+  if (removed) console.log(`[PANEL CLEANUP] Removed ${removed} abandoned atomic-write temp file(s).`);
+} catch (error) {
+  console.error("[PANEL CLEANUP]", error?.message || error);
+}
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 if (!fs.existsSync(CONFIG_FILE)) {
   const localConfig = path.join(ROOT, "config.json");
