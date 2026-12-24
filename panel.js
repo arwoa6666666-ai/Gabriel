@@ -482,6 +482,9 @@ function launchSifatProcess(id, runtimeDir) {
   const account = path.join(runtimeDir, "account.txt");
   if (!fs.existsSync(account)) throw new Error("ملف تسجيل الدخول للجلسة غير موجود.");
   const childEnv = { ...process.env, NODE_ENV: "panel", SIFAT_SESSION_ID: id };
+  // Persist Nexus-FCA cookie refreshes directly to the panel-managed, per-session
+  // AppState file on the Railway volume (never to an implicit cwd/cache path).
+  childEnv.NEXUS_APPSTATE_PATH = sessionPaths(id).appState;
   delete childEnv.FACEBOOK_APPSTATE;
   delete childEnv.FACEBOOK_APPSTATE_2;
   delete childEnv.JIBRIL_ACCOUNT_FILE;
