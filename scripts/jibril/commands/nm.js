@@ -12,6 +12,19 @@ const random = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 const keyOf = id => String(id || "");
 const norm = value => String(value || "").trim().toLowerCase();
 
+// Backward-compatible duration parser used by diagnostics and older callers.
+// The active command's "nm time" syntax remains numeric seconds.
+function parseInterval(value) {
+  const match = String(value || "").trim().match(/^(\\d+)(s|m|d)$/i);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  if (!Number.isSafeInteger(amount) || amount <= 0) return null;
+  const unit = match[2].toLowerCase();
+  const multiplier = unit === "s" ? 1000 : 60000;
+  const result = amount * multiplier;
+  return Number.isSafeInteger(result) ? result : null;
+}
+
 function callApi(api, method, args, timeout = 30000) {
   return new Promise((resolve, reject) => {
     if (typeof api?.[method] !== "function") return reject(new Error("API method unavailable: " + method));
@@ -214,4 +227,4 @@ module.exports.handleEvent = async function({ api, event, config } = {}) {
 };
 
 module.exports.resumeAll = restoreAll;
-module.exports._internals = { locks, timers, restoring, startTimer, stopTimer, restoreAll };
+module.exports._internals = { locks, timers, restoring, startTimer, stopTimer, restoreAll, parseInterval };
