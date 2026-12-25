@@ -109,7 +109,7 @@ test("all shipped Jibril command adapters are present", () => {
   const directory = path.resolve(__dirname, "../../cmds");
   const fs = require("node:fs");
   const files = fs.readdirSync(directory).filter(file => file.endsWith(".js")).sort();
-  assert.deepEqual(files, ["addlock.js", "admin.js", "botinfo.js", "commands.js", "devil.js", "groupinfo.js", "info.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js"]);
+  assert.deepEqual(files, ["addlock.js", "admin.js", "angel.js", "botinfo.js", "commands.js", "devil.js", "groupinfo.js", "info.js", "nik.js", "nm.js", "prefix.js", "song.js", "unsend.js"]);
   for (const file of files) {
     const command = require(path.join(directory, file));
     assert.equal(typeof command.onStart, "function", `${file} must export onStart`);
