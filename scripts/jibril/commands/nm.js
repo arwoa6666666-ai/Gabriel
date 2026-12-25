@@ -15,7 +15,7 @@ const norm = value => String(value || "").trim().toLowerCase();
 // Backward-compatible duration parser used by diagnostics and older callers.
 // The active command's "nm time" syntax remains numeric seconds.
 function parseInterval(value) {
-  const match = String(value || "").trim().match(/^(\\d+)(s|m|d)$/i);
+  const match = String(value || "").trim().match(/^(\d+)(s|m|d)$/i);
   if (!match) return null;
   const amount = Number(match[1]);
   if (!Number.isSafeInteger(amount) || amount <= 0) return null;
